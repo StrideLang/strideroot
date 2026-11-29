@@ -9,9 +9,13 @@
  * the board's Stride data (clocks, console, peripherals, ports) and compiles
  * this file with -include stride_board.h. The code knows the register designs
  * it drives:
- *   - RCC of the STM32F2/F4/F7: one main PLL, AHB/APB prescalers
- *   - USART "stm32.usart.v1" (F1/F2/F4: SR/DR) and "stm32.usart.v2"
- *     (F0/F3/F7/L4/H7: ISR/RDR/TDR), picked by STRIDE_CONSOLE_USART_V1
+ *   - RCC "stm32.rcc.f4" (F2/F4/F7: one main PLL, AHB/APB1/APB2 prescalers,
+ *     voltage scale, over-drive) and "stm32.rcc.g0" (G0: SYSCLK from the
+ *     PLL's R output, one APB), picked by STRIDE_RCC_F4 / STRIDE_RCC_G0, at
+ *     the addresses the device gives (STRIDE_RCC_BASE, STRIDE_FLASH_BASE,
+ *     STRIDE_PWR_BASE)
+ *   - USART "stm32.usart.v1" (F1/F2/F4: SR/DR) and "stm32.usart.v2"/"v3"
+ *     (F0/F3/F7/G0/L4/H7: ISR/RDR/TDR), picked by STRIDE_CONSOLE_USART_V1
  *   - GPIO "stm32.gpio.v2" (MODER at +0x00, AFRL/AFRH at +0x20/+0x24)
  *
  * For each domain it uses, the compiled Stride object provides:
@@ -41,30 +45,18 @@
 #define SYST_RVR REG(0xE000E014UL)
 #define SYST_CVR REG(0xE000E018UL)
 
-/* ---- STM32F2/F4/F7 RCC, PWR and FLASH ------------------------------------ */
+/* ---- Clock controller ---------------------------------------------------- */
 
-#define RCC_CR REG(0x40023800UL)
-#define RCC_PLLCFGR REG(0x40023804UL)
-#define RCC_CFGR REG(0x40023808UL)
-#define RCC_APB1ENR REG(0x40023840UL)
-#define PWR_CR REG(0x40007000UL)  /* PWR_CR1 on the F7 */
-#define PWR_CSR REG(0x40007004UL) /* PWR_CSR1 on the F7 */
-#define FLASH_ACR REG(0x40023C00UL)
-
+/* RCC_CR bits shared by stm32.rcc.f4 and stm32.rcc.g0. */
+#define RCC_CR REG(STRIDE_RCC_BASE + 0x00UL)
 #define RCC_CR_HSEON (1UL << 16)
 #define RCC_CR_HSERDY (1UL << 17)
 #define RCC_CR_HSEBYP (1UL << 18)
 #define RCC_CR_PLLON (1UL << 24)
 #define RCC_CR_PLLRDY (1UL << 25)
-#define RCC_APB1ENR_PWREN (1UL << 28)
-#define PWR_CR_VOS_MASK (3UL << 14)
-#define PWR_CR_ODEN (1UL << 16)
-#define PWR_CR_ODSWEN (1UL << 17)
-#define PWR_CSR_ODRDY (1UL << 16)
-#define PWR_CSR_ODSWRDY (1UL << 17)
-#define RCC_PLLCFGR_FIELDS 0x0F437FFFUL /* PLLM, PLLN, PLLP, PLLSRC, PLLQ */
-#define RCC_CFGR_PRESCALERS ((0xFUL << 4) | (0x7UL << 10) | (0x7UL << 13))
+#define FLASH_ACR REG(STRIDE_FLASH_BASE + 0x00UL)
 
+/* HPRE and PPRE encodings, the same in both designs. */
 static uint32_t ahb_prescaler(uint32_t divider) {
   switch (divider) {
   case 2: return 8;
@@ -89,14 +81,7 @@ static uint32_t apb_prescaler(uint32_t divider) {
   }
 }
 
-/* Runs the core at STRIDE_HCLK_HZ. stride build has checked the factors
- * against the device's clockLimits, and worked out the flash wait states and
- * the power settings that speed needs. Follows RM0090 (F4) / RM0385 (F7). */
-static void clock_init(void) {
-  RCC_APB1ENR |= RCC_APB1ENR_PWREN;
-  (void)RCC_APB1ENR;
-  PWR_CR = (PWR_CR & ~PWR_CR_VOS_MASK) | STRIDE_VOLTAGE_SCALE;
-
+static void hse_start(void) {
 #if STRIDE_CLOCK_HSE
   if (STRIDE_CLOCK_HSE_BYPASS) {
     RCC_CR |= RCC_CR_HSEBYP;
@@ -105,6 +90,33 @@ static void clock_init(void) {
   while ((RCC_CR & RCC_CR_HSERDY) == 0) {
   }
 #endif
+}
+
+#if STRIDE_RCC_F4
+
+/* stm32.rcc.f4: STM32F2/F4/F7 RCC, PWR and FLASH. */
+#define RCC_PLLCFGR REG(STRIDE_RCC_BASE + 0x04UL)
+#define RCC_CFGR REG(STRIDE_RCC_BASE + 0x08UL)
+#define PWR_CR REG(STRIDE_PWR_BASE + 0x00UL)  /* PWR_CR1 on the F7 */
+#define PWR_CSR REG(STRIDE_PWR_BASE + 0x04UL) /* PWR_CSR1 on the F7 */
+
+#define PWR_CR_VOS_MASK (3UL << 14)
+#define PWR_CR_ODEN (1UL << 16)
+#define PWR_CR_ODSWEN (1UL << 17)
+#define PWR_CSR_ODRDY (1UL << 16)
+#define PWR_CSR_ODSWRDY (1UL << 17)
+#define RCC_PLLCFGR_FIELDS 0x0F437FFFUL /* PLLM, PLLN, PLLP, PLLSRC, PLLQ */
+#define RCC_CFGR_PRESCALERS ((0xFUL << 4) | (0x7UL << 10) | (0x7UL << 13))
+
+/* Runs the core at STRIDE_HCLK_HZ. stride build has checked the factors
+ * against the device's clockLimits, and worked out the flash wait states and
+ * the power settings that speed needs. Follows RM0090 (F4) / RM0385 (F7). */
+static void clock_init(void) {
+  REG(STRIDE_PWR_ENABLE_REG) |= 1UL << STRIDE_PWR_ENABLE_BIT;
+  (void)REG(STRIDE_PWR_ENABLE_REG);
+  PWR_CR = (PWR_CR & ~PWR_CR_VOS_MASK) | STRIDE_VOLTAGE_SCALE;
+
+  hse_start();
 
 #if STRIDE_CLOCK_PLL
   RCC_CR &= ~RCC_CR_PLLON;
@@ -144,6 +156,60 @@ static void clock_init(void) {
   while (((RCC_CFGR >> 2) & 3UL) != source) {
   }
 }
+
+#elif STRIDE_RCC_G0
+
+/* stm32.rcc.g0: STM32G0 RCC and FLASH (RM0444 5.4, 3.7). The regulator stays
+ * in range 1, its reset state, which runs the family's whole speed range. */
+#define RCC_CFGR REG(STRIDE_RCC_BASE + 0x08UL)
+#define RCC_PLLCFGR REG(STRIDE_RCC_BASE + 0x0CUL)
+
+#define RCC_PLLCFGR_SRC_HSI16 2UL
+#define RCC_PLLCFGR_SRC_HSE 3UL
+#define RCC_PLLCFGR_PLLREN (1UL << 28)
+#define RCC_CFGR_PRESCALERS ((0xFUL << 8) | (0x7UL << 12)) /* HPRE, PPRE */
+#define FLASH_ACR_LATENCY 0x7UL
+
+/* Runs the core at STRIDE_HCLK_HZ, from HSISYS, HSE or the PLL's R output.
+ * FLASH_ACR is read-modify-written: it also holds DBG_SWEN, which keeps the
+ * debugger connected. */
+static void clock_init(void) {
+  /* More wait states before the clock goes up (RM0444 3.3.4). */
+  FLASH_ACR = (FLASH_ACR & ~FLASH_ACR_LATENCY) |
+              (uint32_t)STRIDE_FLASH_LATENCY | STRIDE_FLASH_FLAGS;
+  while ((FLASH_ACR & FLASH_ACR_LATENCY) != (uint32_t)STRIDE_FLASH_LATENCY) {
+  }
+
+  hse_start();
+
+#if STRIDE_CLOCK_PLL
+  RCC_CR &= ~RCC_CR_PLLON;
+  while (RCC_CR & RCC_CR_PLLRDY) {
+  }
+  /* PLLSRC, PLLM - 1, PLLN, and the R output on at R - 1; P and Q off. */
+  RCC_PLLCFGR = (STRIDE_CLOCK_HSE ? RCC_PLLCFGR_SRC_HSE : RCC_PLLCFGR_SRC_HSI16) |
+                ((uint32_t)(STRIDE_PLL_M - 1) << 4) |
+                ((uint32_t)STRIDE_PLL_N << 8) | RCC_PLLCFGR_PLLREN |
+                ((uint32_t)(STRIDE_PLL_R - 1) << 29);
+  RCC_CR |= RCC_CR_PLLON;
+  while ((RCC_CR & RCC_CR_PLLRDY) == 0) {
+  }
+#endif
+
+  RCC_CFGR = (RCC_CFGR & ~RCC_CFGR_PRESCALERS) |
+             (ahb_prescaler(STRIDE_AHB_DIVIDER) << 8) |
+             (apb_prescaler(STRIDE_APB1_DIVIDER) << 12);
+
+  /* SW: 0 HSISYS, 1 HSE, 2 PLLRCLK; SWS reads it back at bits 5:3. */
+  const uint32_t source = STRIDE_CLOCK_PLL ? 2u : (STRIDE_CLOCK_HSE ? 1u : 0u);
+  RCC_CFGR = (RCC_CFGR & ~7UL) | source;
+  while (((RCC_CFGR >> 3) & 7UL) != source) {
+  }
+}
+
+#else
+#error "stride_board.h names no clock controller design this runtime drives"
+#endif
 
 /* ---- Program entry points (weak: a domain may be unused) --------------- */
 

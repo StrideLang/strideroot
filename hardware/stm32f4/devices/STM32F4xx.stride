@@ -128,6 +128,12 @@ device STM32F4xx {
     # Instances at their base addresses. ip names the register design,
     # so one driver serves every chip that has it.
     peripherals: [
+        # How the runtime makes the clocks (stm32.rcc.f4: HSI/HSE, one PLL with
+        # P and Q outputs, AHB, APB1 and APB2 prescalers), and where it sets the
+        # flash wait states and the voltage scale (RM0090 2.3).
+        clockController RCC @ 0x40023800 { ip: "stm32.rcc.f4" },
+        flashInterface FLASH @ 0x40023C00 { ip: "stm32.flash.f4" },
+        power PWR @ 0x40007000 { ip: "stm32.pwr.f4" bus: "apb1" clockGate: { register: 0x40023840 bit: 28 } },
         uart USART1 @ 0x40011000 { ip: "stm32.usart.v1" bus: "apb2" clockGate: { register: 0x40023844 bit: 4 } },
         uart USART2 @ 0x40004400 { ip: "stm32.usart.v1" bus: "apb1" clockGate: { register: 0x40023840 bit: 17 } },
         uart USART3 @ 0x40004800 { ip: "stm32.usart.v1" bus: "apb1" clockGate: { register: 0x40023840 bit: 18 } },

@@ -1,0 +1,173 @@
+#
+# STMicroelectronics STM32G0 family: what every STM32G0 device shares. A chip
+# overlays it and states only what differs (memory, package, its probe-rs
+# name, the instances its line lacks). Addresses from RM0444 (STM32G0x0/G0x1
+# reference manual): memory map 2.2, RCC 5.4, FLASH 3.7, GPIO 7.4.
+#
+# Chain: STM32G0B1RE -> STM32G0xx -> CortexM0Plus. See hardware/AGENTS.md.
+#
+# The peripherals are those of the largest line (G0B1/G0C1). A chip of a
+# smaller line should leave out what it lacks once a chip of that line is
+# added; only G0B1 is here so far.
+#
+
+import Gpio
+import Peripheral
+import CortexM0Plus
+import Flasher
+
+device STM32G0xx {
+    overlays: CortexM0Plus
+    cpu: "cortex-m0plus"
+    fpu: ""
+
+    # 64 MHz from the internal 16 MHz oscillator: HSI16 / pllM 1 * pllN 8 =
+    # a 128 MHz VCO, / pllR 2 = 64 MHz SYSCLK. The R output feeds SYSCLK on
+    # the G0 (stm32.rcc.g0); P and Q stay off. One APB bus, at 64 MHz. The
+    # regulator stays in range 1, its reset state, which allows 64 MHz.
+    # flashFlags: FLASH_ACR PRFTEN | ICEN. A board with a crystal sets
+    # clocks: { source: "hse" hse: <Hz> pllM: <Hz / 16 MHz or less> }.
+    clock: 64000000
+    clocks: {
+        source: "hsi"
+        hsi: 16000000
+        pll: on
+        pllM: 1
+        pllN: 8
+        pllR: 2
+        ahbDivider: 1
+        apbDivider: 1
+        flashFlags: 0x0300
+    }
+    # DS13560 (STM32G0B1xB/xC/xE) 5.3.7-5.3.8 and RM0444 5.2.4: the PLL's
+    # input after M is 2.66 to 16 MHz, its VCO 64 to 344 MHz, its R output at
+    # most 64 MHz. Flash wait states in range 1 (RM0444 3.3.4): 0 up to
+    # 24 MHz, 1 up to 48 MHz, 2 up to 64 MHz.
+    clockLimits: {
+        sysclk: { max: 64000000 }
+        ahb: { max: 64000000 }
+        apb: { max: 64000000 }
+        vcoIn: { min: 2660000 max: 16000000 }
+        vcoOut: { min: 64000000 max: 344000000 }
+        pllM: { min: 1 max: 8 }
+        pllN: { min: 8 max: 86 }
+        pllR: { min: 2 max: 8 }
+        flashLatency: { stepHz: 24000000 max: 2 }
+    }
+
+    # stm32.gpio.v2 registers, the same offsets as the F2/F4/F7 (RM0444 7.4):
+    # MODER 0x00, OTYPER 0x04, PUPDR 0x0C, IDR 0x10, ODR 0x14, BSRR 0x18 (set
+    # in bits 0-15, reset in 16-31). The runtime sets AFRL/AFRH (0x20/0x24) for
+    # the console. The ports sit on the IOPORT bus at 0x50000000, and their
+    # clocks are in RCC_IOPENR (0x40021034). Pins come out of reset in analog
+    # mode, except the SWD pins.
+    gpioLayout: {
+        width: 32
+        input: 0x10
+        output: 0x14
+        outputSet: 0x18
+        outputClear: 0x18
+        setShift: 0
+        clearShift: 16
+        fields: [
+            gpioField Mode {
+                option: Gpio::_PinModes
+                register: 0x00
+                bitsPerPin: 2
+                options: [Gpio::PinInput, Gpio::PinOutput, Gpio::PinAnalog]
+                codes: [0, 1, 3]
+            },
+            gpioField OutputType {
+                option: Gpio::_PinOutputTypes
+                register: 0x04
+                bitsPerPin: 1
+                options: [Gpio::OutputPushPull, Gpio::OutputOpenDrain]
+                codes: [0, 1]
+            },
+            gpioField Pull {
+                option: Gpio::_PinPulls
+                register: 0x0C
+                bitsPerPin: 2
+                options: [Gpio::PullNone, Gpio::PullUp, Gpio::PullDown]
+                codes: [0, 1, 2]
+            }
+        ]
+    }
+    ports: [
+        gpioPort GPIOA @ 0x50000000 { clockGate: { register: 0x40021034 bit: 0 } },
+        gpioPort GPIOB @ 0x50000400 { clockGate: { register: 0x40021034 bit: 1 } },
+        gpioPort GPIOC @ 0x50000800 { clockGate: { register: 0x40021034 bit: 2 } },
+        gpioPort GPIOD @ 0x50000C00 { clockGate: { register: 0x40021034 bit: 3 } },
+        gpioPort GPIOE @ 0x50001000 { clockGate: { register: 0x40021034 bit: 4 } },
+        gpioPort GPIOF @ 0x50001400 { clockGate: { register: 0x40021034 bit: 5 } }
+    ]
+
+    # ADC_IN0-IN9, the same pins on every STM32G0 package that has them
+    # (DS13560 table 12). The higher channels move between packages and lines;
+    # add them from the pin database. PA4 and PA5 are also DAC_OUT1 and
+    # DAC_OUT2. PA13 and PA14 are SWDIO and SWCLK out of reset.
+    pinFeatures: [
+        pinFeatures PA0 { port: GPIOA bit: 0 adc: 0 },
+        pinFeatures PA1 { port: GPIOA bit: 1 adc: 1 },
+        pinFeatures PA2 { port: GPIOA bit: 2 adc: 2 },
+        pinFeatures PA3 { port: GPIOA bit: 3 adc: 3 },
+        pinFeatures PA4 { port: GPIOA bit: 4 adc: 4 dac: 1 },
+        pinFeatures PA5 { port: GPIOA bit: 5 adc: 5 dac: 2 },
+        pinFeatures PA6 { port: GPIOA bit: 6 adc: 6 },
+        pinFeatures PA7 { port: GPIOA bit: 7 adc: 7 },
+        pinFeatures PB0 { port: GPIOB bit: 0 adc: 8 },
+        pinFeatures PB1 { port: GPIOB bit: 1 adc: 9 },
+        pinFeatures PA13 {
+            port: GPIOA bit: 13
+            caution: Gpio::CautionDebug
+            cautionNote: "SWDIO: as a GPIO it cuts off the debugger; connect under reset to flash again"
+        },
+        pinFeatures PA14 {
+            port: GPIOA bit: 14
+            caution: Gpio::CautionDebug
+            cautionNote: "SWCLK (and BOOT0 at reset): as a GPIO it cuts off the debugger; connect under reset to flash again"
+        }
+    ]
+
+    # Instances at their base addresses (RM0444 table 6). ip names the
+    # register design, so one driver serves every chip that has it. Clock
+    # gates: RCC_APBENR1 0x4002103C, RCC_APBENR2 0x40021040 (RM0444 5.4.15-16).
+    peripherals: [
+        # How the runtime makes the clocks (stm32.rcc.g0: HSI16/HSE, a PLL
+        # with P, Q and R outputs, R feeding SYSCLK, AHB and one APB
+        # prescaler), and where it sets the flash wait states. The regulator
+        # needs nothing at 64 MHz.
+        clockController RCC @ 0x40021000 { ip: "stm32.rcc.g0" },
+        flashInterface FLASH @ 0x40022000 { ip: "stm32.flash.g0" },
+        power PWR @ 0x40007000 { ip: "stm32.pwr.g0" bus: "apb" clockGate: { register: 0x4002103C bit: 28 } },
+        # The USART of the G0/G4/L5/H7: the F7's registers (ISR/RDR/TDR) plus
+        # a FIFO and a clock prescaler (PRESC, /1 at reset). A driver for the
+        # F7's runs it unchanged with the FIFO off. Each one's kernel clock is
+        # PCLK at reset (RCC_CCIPR).
+        uart USART1 @ 0x40013800 { ip: "stm32.usart.v3" bus: "apb" clockGate: { register: 0x40021040 bit: 14 } },
+        uart USART2 @ 0x40004400 { ip: "stm32.usart.v3" bus: "apb" clockGate: { register: 0x4002103C bit: 17 } },
+        uart USART3 @ 0x40004800 { ip: "stm32.usart.v3" bus: "apb" clockGate: { register: 0x4002103C bit: 18 } },
+        uart USART4 @ 0x40004C00 { ip: "stm32.usart.v3" bus: "apb" clockGate: { register: 0x4002103C bit: 19 } },
+        uart USART5 @ 0x40005000 { ip: "stm32.usart.v3" bus: "apb" clockGate: { register: 0x4002103C bit: 8 } },
+        uart USART6 @ 0x40013C00 { ip: "stm32.usart.v3" bus: "apb" clockGate: { register: 0x4002103C bit: 9 } },
+        # Low-power UARTs: their BRR is 256 * clock / baud, so they are another
+        # design.
+        uart LPUART1 @ 0x40008000 { ip: "stm32.lpuart.v1" bus: "apb" clockGate: { register: 0x4002103C bit: 20 } },
+        uart LPUART2 @ 0x40008400 { ip: "stm32.lpuart.v1" bus: "apb" clockGate: { register: 0x4002103C bit: 7 } },
+        spi SPI1 @ 0x40013000 { ip: "stm32.spi.v2" bus: "apb" clockGate: { register: 0x40021040 bit: 12 } alsoAs: ["i2s"] },
+        spi SPI2 @ 0x40003800 { ip: "stm32.spi.v2" bus: "apb" clockGate: { register: 0x4002103C bit: 14 } alsoAs: ["i2s"] },
+        spi SPI3 @ 0x40003C00 { ip: "stm32.spi.v2" bus: "apb" clockGate: { register: 0x4002103C bit: 15 } },
+        i2c I2C1 @ 0x40005400 { ip: "stm32.i2c.v2" bus: "apb" clockGate: { register: 0x4002103C bit: 21 } },
+        i2c I2C2 @ 0x40005800 { ip: "stm32.i2c.v2" bus: "apb" clockGate: { register: 0x4002103C bit: 22 } },
+        i2c I2C3 @ 0x40008800 { ip: "stm32.i2c.v2" bus: "apb" clockGate: { register: 0x4002103C bit: 23 } },
+        # The G0's ADC (sequencer, oversampler, its own calibration) and its
+        # DAC are not the F2/F4/F7 designs.
+        adc ADC1 @ 0x40012400 { ip: "stm32.adc.g0" bus: "apb" clockGate: { register: 0x40021040 bit: 20 } channels: 19 },
+        dac DAC1 @ 0x40007400 { ip: "stm32.dac.g0" bus: "apb" clockGate: { register: 0x4002103C bit: 29 } channels: 2 }
+    ]
+
+    flashers: [
+        openocd OpenOCD { target: "target/stm32g0x.cfg" }
+    ]
+    meta: "STM32G0 family: Cortex-M0+, up to 64 MHz, no FPU"
+}

@@ -72,6 +72,10 @@ can buy).
   - The kind says what the peripheral does.
   - `ip` names its register design, so drivers are written per `ip`. Two
     instances share an `ip` only if one driver runs both unchanged.
+  - An STM32 family also lists its `clockController` (RCC), `flashInterface`
+    and `power` controller. The clock controller's `ip` (`stm32.rcc.f4`,
+    `stm32.rcc.g0`) picks how the runtime makes the clocks
+    (`doc/clocking.md`).
   - `bus` names the clock that feeds it, using a name from the clocks.
   - If an instance can do a second job, list that kind in `alsoAs`
     (for example STM32 `SPI2` with `alsoAs: ["i2s"]`).

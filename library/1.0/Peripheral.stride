@@ -95,3 +95,12 @@ type _DmaType {
 	inherits: [_PeripheralType]
 	meta: "DMA controller"
 }
+
+# System control. The runtime makes the device's clocks through these: the
+# clock controller's ip names the register design and the order its clocks
+# are started in (doc/clocking.md), e.g. "stm32.rcc.f4" (F2/F4/F7, one PLL,
+# two APB buses) or "stm32.rcc.g0" (G0, PLL R output, one APB bus). The flash
+# interface takes the wait states, the power controller the voltage scale.
+type _ClockControllerType { typeName: "clockController" properties: [] inherits: [_PeripheralType] meta: "Clock controller (STM32 RCC): oscillators, PLLs, bus prescalers, clock gates" }
+type _FlashInterfaceType { typeName: "flashInterface" properties: [] inherits: [_PeripheralType] meta: "Flash memory interface: wait states, prefetch and caches (STM32 FLASH_ACR)" }
+type _PowerType { typeName: "power" properties: [] inherits: [_PeripheralType] meta: "Power controller: voltage scaling, over-drive, low-power modes (STM32 PWR)" }

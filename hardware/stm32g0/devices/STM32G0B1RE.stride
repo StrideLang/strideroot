@@ -1,0 +1,19 @@
+#
+# STMicroelectronics STM32G0B1RE (LQFP64): an STM32G0xx with 512 KB of flash
+# and 144 KB of SRAM at 0x20000000 (DS13560). With the SRAM parity check
+# turned on in the option bytes (off as shipped), only 128 KB has parity.
+#
+
+import STM32G0xx
+
+device STM32G0B1RE {
+    overlays: STM32G0xx
+    memory: {
+        flash: 524288
+        ram: 147456
+    }
+    flashers: [
+        probeRs ProbeRs { chip: "STM32G0B1RETx" }
+    ]
+    meta: "STM32G0B1RE ARM Cortex-M0+ @ 64 MHz, 512 KB flash, 144 KB SRAM, LQFP64"
+}

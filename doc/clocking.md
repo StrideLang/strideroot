@@ -1,7 +1,7 @@
 # Clocking in Stride
 
-Status: plan. Step 1 is implemented for STM32F2/F4/F7, and the rest is
-design.
+Status: plan. Step 1 is implemented for STM32F2/F4/F7 and STM32G0, and the
+rest is design.
 
 ## Why
 
@@ -57,6 +57,27 @@ clockLimits: {
 It then writes `stride_board.h`, and the runtime's `clock_init()` programs
 the RCC from it. This step is STM32-RCC-specific C++ code. Everything after
 it removes that.
+
+Which RCC design it is comes from the device's `clockController` peripheral,
+next to the flash interface and power controller it needs:
+
+```stride
+clockController RCC @ 0x40021000 { ip: "stm32.rcc.g0" },
+flashInterface FLASH @ 0x40022000 { ip: "stm32.flash.g0" },
+power PWR @ 0x40007000 { ip: "stm32.pwr.g0" bus: "apb" clockGate: { ... } },
+```
+
+- `stm32.rcc.f4` (F2/F4/F7): SYSCLK from the PLL's P output, `pllP` and
+  `pllQ`, `apb1Divider` and `apb2Divider`, `voltageScale` and over-drive. It
+  needs the power controller, whose `clockGate` is PWREN.
+- `stm32.rcc.g0` (G0): SYSCLK from the PLL's R output (`pllR`; P and Q stay
+  off), one APB bus (`apbDivider`, `clockLimits.apb`, peripherals on
+  `bus: "apb"`). The regulator stays in range 1 from reset, so there is no
+  voltage scale.
+
+The runtime reads the addresses from the header (`STRIDE_RCC_BASE`,
+`STRIDE_FLASH_BASE`, `STRIDE_PWR_BASE`) and picks its sequence with
+`STRIDE_RCC_F4` or `STRIDE_RCC_G0`.
 
 ## The model
 

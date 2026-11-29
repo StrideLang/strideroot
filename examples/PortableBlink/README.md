@@ -15,6 +15,7 @@ variants and hardware rig files.
 | `BlinkRigPico2.stride` | Hardware rig for Raspberry Pi Pico 2 (`RaspberryPiPico2`). |
 | `BlinkRigSTM32F4Discovery.stride` | Hardware rig for STM32F4DISCOVERY (`STM32F4Discovery`). |
 | `BlinkRigSTM32F746GDiscovery.stride` | Hardware rig for STM32F746G-DISCO (`STM32F746GDiscovery`). |
+| `BlinkRigNucleoG0B1RE.stride` | Hardware rig for NUCLEO-G0B1RE (`NucleoG0B1RE`). |
 | `schematic-uno.svg`, `schematic-mega.svg` | The circuit for the AVR boards. |
 | `breadboard-uno.svg`, `breadboard-mega.svg` | The parts on a breadboard, wired to the AVR boards. |
 
@@ -51,6 +52,15 @@ board, and the relay is on D9.
 
 ![Breadboard wiring on an Arduino Mega 2560](breadboard-mega.svg)
 
+### NUCLEO-G0B1RE
+
+`Status` is the green LED LD4 (PA5, also D13) and `Button` the blue user
+button B1 (PC13), so only the relay needs wiring: its IN pin to Arduino D7
+(PA8). The tick count prints on the ST-LINK's USB serial port at 115200 baud.
+With the ST-LINK snapped off, overlay `NucleoG0B1RENoStLink` in the rig
+instead of `NucleoG0B1RE`: the pins stay the same, Print goes nowhere, and an
+external SWD probe flashes it.
+
 ## Build and flash
 
 Select the target board with `-D Board::<Variant>` (`Uno` is the default):
@@ -62,6 +72,7 @@ stride build PortableBlink.stride -D Board::Pico      # Raspberry Pi Pico (.uf2 
 stride build PortableBlink.stride -D Board::Pico2     # Raspberry Pi Pico 2 (.uf2 / .elf)
 stride build PortableBlink.stride -D Board::F4Disco   # STM32F4DISCOVERY (.bin / .hex / .elf)
 stride build PortableBlink.stride -D Board::F746Disco # STM32F746G-DISCO (.bin / .hex / .elf)
+stride build PortableBlink.stride -D Board::NucleoG0B1 # NUCLEO-G0B1RE (.bin / .hex / .elf)
 
 stride flash PortableBlink.stride --port=COM3                 # Flash Uno via serial
 stride flash PortableBlink.stride -D Board::Mega --port=COM3  # Flash Mega via serial
@@ -69,6 +80,7 @@ stride flash PortableBlink.stride -D Board::Pico              # Flash Pico via p
 stride flash PortableBlink.stride -D Board::Pico2 --probe     # Flash Pico 2 via SWD probe
 stride flash PortableBlink.stride -D Board::F4Disco           # Flash STM32F4DISCOVERY via ST-Link (OpenOCD)
 stride flash PortableBlink.stride -D Board::F746Disco         # Flash STM32F746G-DISCO via ST-Link (OpenOCD)
+stride flash PortableBlink.stride -D Board::NucleoG0B1        # Flash NUCLEO-G0B1RE via its ST-LINK (OpenOCD)
 ```
 
 `stride build` finds the `BlinkRig*` file next to the program first, then the

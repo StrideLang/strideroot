@@ -1,0 +1,33 @@
+#
+# NUCLEO-G0B1RE with its ST-LINK snapped off: the MCU part of the board on
+# its own. Same chip, pins and labels as NucleoG0B1RE; what goes with the
+# ST-LINK:
+#
+#   - No USB serial port. PA2/PA3 are free pins, and Print goes nowhere. A
+#     project that wires a USB-serial adapter to them gives the console back:
+#       console: { peripheral: USART2 tx: VCP_TX rx: VCP_RX select: 1 baud: 115200 }
+#   - No probe. Flash it with an SWD probe wired to the SWD pins (PA13 SWDIO,
+#     PA14 SWCLK, NRST, GND, 3V3). The default below is an ST-LINK; for
+#     another probe a project changes the interface, e.g.
+#       flashers: [openocd OpenOCD { interface: "interface/cmsis-dap.cfg" }]
+#     or `stride flash --probe` picks probe-rs.
+#   - No 8 MHz MCO for HSE. The default clocks use HSI16.
+#   - No power from USB: feed it through E5V, VIN or 3V3 (UM2324, "Power
+#     supply").
+#
+
+package NucleoG0B1RENoStLink
+
+import NucleoG0B1RE
+
+hardwareBoard NucleoG0B1RENoStLink {
+    overlays: NucleoG0B1RE
+    console: none
+    flashers: [
+        openocd OpenOCD {
+            interface: "interface/stlink.cfg"
+            speed: 1000
+        }
+    ]
+    meta: "NUCLEO-G0B1RE without its ST-LINK: STM32G0B1RE, flashed by an external SWD probe, no USB serial port"
+}

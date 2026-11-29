@@ -1,0 +1,42 @@
+#
+# STMicroelectronics STM32G0 Platform Definition
+#
+
+import QualityPolicy
+import STM32G0xx
+import STM32G0B1RE
+
+platform STM32G0 {
+    framework: "STM32"
+    defaultDevice: STM32G0B1RE
+    supportedDevices: [
+        STM32G0B1RE
+    ]
+
+    # Baseline platform policies for all STM32G0 devices. The Cortex-M0+ has
+    # no FPU, so Float32 math is software: the polynomial sine and cosine are
+    # the fast choice, libm's the accurate one.
+    platformPolicies: [
+        policyBinding [] {
+            policy: QualityPolicy::Optimal
+            function: [ Sin,       Cos       ]
+            target:   [ Sin@Poly5, Cos@Poly5 ]
+        },
+        policyBinding [] {
+            policy: QualityPolicy::Fast
+            function: [ Sin,       Cos       ]
+            target:   [ Sin@Poly5, Cos@Poly5 ]
+        },
+        policyBinding [] {
+            policy: QualityPolicy::Accurate
+            function: [ Sin,        Cos        ]
+            target:   [ Sin@Direct, Cos@Direct ]
+        },
+        policyBinding [] {
+            policy: QualityPolicy::Compact
+            function: [ Sin,       Cos       ]
+            target:   [ Sin@Poly5, Cos@Poly5 ]
+        }
+    ]
+    meta: "STMicroelectronics STM32G0 ARM Cortex-M0+ family platform support"
+}

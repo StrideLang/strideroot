@@ -1,0 +1,161 @@
+#
+# STMicroelectronics NUCLEO-G0B1RE (STM32G0B1RE, Nucleo-64 board MB1360), as
+# shipped: with its ST-LINK/V2-1 attached. The ST-LINK flashes the chip over
+# SWD and gives USART2 (PA2/PA3) as a USB serial port.
+#
+# The ST-LINK can be snapped off. NucleoG0B1RENoStLink is the MCU part on its
+# own; its header says what changes.
+#
+# A project uses a pin through a gpioPin in its own hardware file:
+#   gpioPin Status { pin: NucleoG0B1RE::LED mode: Gpio::PinOutput }
+#
+# Labels: the chip's pin names, the Arduino header (D0-D15, A0-A5) and the
+# board's parts. The Arduino map is the one MB1360 shares with NUCLEO-G071RB
+# and NUCLEO-G070RB (UM2324, Zephyr's nucleo_g0 boards). Not yet checked on
+# hardware: B1's level and the HSE solder bridges (see clocks).
+#
+
+package NucleoG0B1RE
+
+import Gpio
+import STM32G0B1RE
+
+hardwareBoard NucleoG0B1RE {
+    overlays: STM32G0B1RE
+    pins: [
+        pin PA0 { port: GPIOA bit: 0 },
+        pin PA1 { port: GPIOA bit: 1 },
+        pin PA2 { port: GPIOA bit: 2 },
+        pin PA3 { port: GPIOA bit: 3 },
+        pin PA4 { port: GPIOA bit: 4 },
+        pin PA5 { port: GPIOA bit: 5 },
+        pin PA6 { port: GPIOA bit: 6 },
+        pin PA7 { port: GPIOA bit: 7 },
+        pin PA8 { port: GPIOA bit: 8 },
+        pin PA9 { port: GPIOA bit: 9 },
+        pin PA10 { port: GPIOA bit: 10 },
+        pin PA11 { port: GPIOA bit: 11 },
+        pin PA12 { port: GPIOA bit: 12 },
+        pin PA15 { port: GPIOA bit: 15 },
+        pin PB0 { port: GPIOB bit: 0 },
+        pin PB1 { port: GPIOB bit: 1 },
+        pin PB2 { port: GPIOB bit: 2 },
+        pin PB3 { port: GPIOB bit: 3 },
+        pin PB4 { port: GPIOB bit: 4 },
+        pin PB5 { port: GPIOB bit: 5 },
+        pin PB6 { port: GPIOB bit: 6 },
+        pin PB7 { port: GPIOB bit: 7 },
+        pin PB8 { port: GPIOB bit: 8 },
+        pin PB9 { port: GPIOB bit: 9 },
+        pin PB10 { port: GPIOB bit: 10 },
+        pin PB11 { port: GPIOB bit: 11 },
+        pin PB12 { port: GPIOB bit: 12 },
+        pin PB13 { port: GPIOB bit: 13 },
+        pin PB14 { port: GPIOB bit: 14 },
+        pin PB15 { port: GPIOB bit: 15 },
+        pin PC0 { port: GPIOC bit: 0 },
+        pin PC1 { port: GPIOC bit: 1 },
+        pin PC2 { port: GPIOC bit: 2 },
+        pin PC3 { port: GPIOC bit: 3 },
+        pin PC4 { port: GPIOC bit: 4 },
+        pin PC5 { port: GPIOC bit: 5 },
+        pin PC6 { port: GPIOC bit: 6 },
+        pin PC7 { port: GPIOC bit: 7 },
+        pin PC8 { port: GPIOC bit: 8 },
+        pin PC9 { port: GPIOC bit: 9 },
+        pin PC10 { port: GPIOC bit: 10 },
+        pin PC11 { port: GPIOC bit: 11 },
+        pin PC12 { port: GPIOC bit: 12 },
+        pin PC13 { port: GPIOC bit: 13 },
+        pin PC14 {
+            port: GPIOC bit: 14
+            caution: Gpio::CautionBoardWired
+            cautionNote: "32.768 kHz crystal X2 (LSE), not on the headers as shipped"
+        },
+        pin PC15 {
+            port: GPIOC bit: 15
+            caution: Gpio::CautionBoardWired
+            cautionNote: "32.768 kHz crystal X2 (LSE), not on the headers as shipped"
+        },
+        pin PD0 { port: GPIOD bit: 0 },
+        pin PD1 { port: GPIOD bit: 1 },
+        pin PD2 { port: GPIOD bit: 2 },
+        pin PD3 { port: GPIOD bit: 3 },
+        pin PD4 { port: GPIOD bit: 4 },
+        pin PD5 { port: GPIOD bit: 5 },
+        pin PD6 { port: GPIOD bit: 6 },
+        pin PD8 { port: GPIOD bit: 8 },
+        pin PD9 { port: GPIOD bit: 9 },
+        pin PF0 { port: GPIOF bit: 0 },
+        pin PF1 { port: GPIOF bit: 1 },
+
+        # Arduino Uno V3 header.
+        pin D0 { port: GPIOC bit: 5 },
+        pin D1 { port: GPIOC bit: 4 },
+        pin D2 { port: GPIOA bit: 10 },
+        pin D3 { port: GPIOB bit: 3 },
+        pin D4 { port: GPIOB bit: 5 },
+        pin D5 { port: GPIOB bit: 4 },
+        pin D6 { port: GPIOB bit: 14 },
+        pin D7 { port: GPIOA bit: 8 },
+        pin D8 { port: GPIOA bit: 9 },
+        pin D9 { port: GPIOC bit: 7 },
+        pin D10 { port: GPIOB bit: 0 },
+        pin D11 { port: GPIOA bit: 7 },
+        pin D12 { port: GPIOA bit: 6 },
+        pin D13 { port: GPIOA bit: 5 },
+        pin D14 { port: GPIOB bit: 9 },
+        pin D15 { port: GPIOB bit: 8 },
+        pin A0 { port: GPIOA bit: 0 },
+        pin A1 { port: GPIOA bit: 1 },
+        pin A2 { port: GPIOA bit: 4 },
+        pin A3 { port: GPIOB bit: 1 },
+        pin A4 { port: GPIOB bit: 11 },
+        pin A5 { port: GPIOB bit: 12 },
+
+        # The board's parts.
+        pin LED { port: GPIOA bit: 5 },
+        pin LD4 { port: GPIOA bit: 5 },
+        pin BUTTON { port: GPIOC bit: 13 },
+        pin B1 { port: GPIOC bit: 13 },
+        pin VCP_TX { port: GPIOA bit: 2 },
+        pin VCP_RX { port: GPIOA bit: 3 }
+    ]
+    # The ST-LINK's 8 MHz MCO output can feed PF0 (OSC_IN) through a solder
+    # bridge; no HSE crystal is fitted. Check UM2324's solder bridge table
+    # before a project sets clocks: { source: "hse" hseBypass: on pllN: 16 }:
+    # with nothing on PF0 the runtime waits for HSE forever. The default
+    # clocks run from HSI16 and don't need it.
+    clocks: {
+        hse: 8000000
+    }
+    # USART2 on PA2/PA3 (alternate function 1), the ST-LINK's USB serial port.
+    console: {
+        peripheral: USART2
+        tx: VCP_TX
+        rx: VCP_RX
+        select: 1
+        baud: 115200
+    }
+    # ST-LINK/V2-1.
+    usb: ["0483:374B"]
+    flashers: [
+        openocd OpenOCD {
+            interface: "interface/stlink.cfg"
+            speed: 4000
+        }
+    ]
+    image: [
+        step Bin { kind: "bin" },
+        step Hex { kind: "hex" }
+    ]
+    toolchain: {
+        cc: "ArmCrosscompiler"
+        ar: "ArmCrosscompiler"
+        ld: "ArmCrosscompiler"
+        objcopy: "ArmCrosscompiler"
+        size: "ArmCrosscompiler"
+        upload: "OpenOCD"
+    }
+    meta: "STMicroelectronics NUCLEO-G0B1RE: STM32G0B1RE Cortex-M0+ at 64 MHz, 512 KB flash, ST-LINK/V2-1"
+}

@@ -8,6 +8,7 @@ Boards, devices (chips and chip families) and cores, grouped by family:
 | `rp2/` | Raspberry Pi Pico and Pico 2, RP2040 and RP2350 |
 | `stm32f4/` | STM32F4DISCOVERY, STM32F4xx and STM32F407VG |
 | `stm32f7/` | STM32F746G-DISCO, NUCLEO-F767ZI, SaturnM7, STM32F7xx and its chips |
+| `stm32g0/` | NUCLEO-G0B1RE (with and without its ST-LINK), STM32G0xx and STM32G0B1RE |
 | `cortex-m/` | The Arm Cortex-M0+, M33, M4 and M7 cores |
 
 Each family has `boards/`, `devices/` and `cores/` as it needs them. Each

@@ -12,16 +12,18 @@
 #   stride build PortableBlink.stride -D Board::Pico2     # Raspberry Pi Pico 2
 #   stride build PortableBlink.stride -D Board::F4Disco   # STM32F4DISCOVERY
 #   stride build PortableBlink.stride -D Board::F746Disco # STM32F746G-DISCO
+#   stride build PortableBlink.stride -D Board::NucleoG0B1 # NUCLEO-G0B1RE
 #   stride flash PortableBlink.stride --port=COM3         # Flash AVR via serial
 #   stride flash PortableBlink.stride -D Board::Pico2     # Flash Pico 2 via picotool
 #   stride flash PortableBlink.stride -D Board::Pico2 --probe  # Flash via SWD
 #   stride flash PortableBlink.stride -D Board::F4Disco        # Flash STM32F4DISCOVERY via ST-Link
 #   stride flash PortableBlink.stride -D Board::F746Disco      # Flash STM32F746G-DISCO via ST-Link
+#   stride flash PortableBlink.stride -D Board::NucleoG0B1     # Flash NUCLEO-G0B1RE via its ST-LINK
 #
 
 
 feature Board {
-    variants: [Uno, Mega, Pico, Pico2, F4Disco, F746Disco]
+    variants: [Uno, Mega, Pico, Pico2, F4Disco, F746Disco, NucleoG0B1]
     default: F4Disco
 }
 
@@ -31,6 +33,7 @@ feature Board {
 @with(Board::Pico2)     use Pico version 1.0 on BlinkRigPico2
 @with(Board::F4Disco)   use STM32F4 version 1.0 on BlinkRigSTM32F4Discovery
 @with(Board::F746Disco) use STM32F7 version 1.0 on BlinkRigSTM32F746GDiscovery
+@with(Board::NucleoG0B1) use STM32G0 version 1.0 on BlinkRigNucleoG0B1RE
 
 import DigitalIO
 import Strings
@@ -40,6 +43,7 @@ import Strings
 @with(Board::Pico2)     import BlinkRigPico2 as BlinkRig
 @with(Board::F4Disco)   import BlinkRigSTM32F4Discovery as BlinkRig
 @with(Board::F746Disco) import BlinkRigSTM32F746GDiscovery as BlinkRig
+@with(Board::NucleoG0B1) import BlinkRigNucleoG0B1RE as BlinkRig
 
 # The main loop blinks Status once a second and prints the tick count.
 # Sleep suspends only the loop: the timer keeps running while it sleeps.

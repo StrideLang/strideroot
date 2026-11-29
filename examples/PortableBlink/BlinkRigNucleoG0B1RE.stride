@@ -1,0 +1,41 @@
+#
+# BlinkRigNucleoG0B1RE: PortableBlink wired to a NUCLEO-G0B1RE.
+#
+#   BUTTON -- on-board blue user button (B1, PC13), pressed pulls it low
+#   LED    -- on-board green user LED (LD4, PA5, also Arduino D13)
+#   D7     -- relay module input (Arduino D7, PA8), hardware open drain, active low
+#
+# The tick count prints on the ST-LINK's USB serial port (USART2, 115200
+# baud). For the board with its ST-LINK snapped off, overlay
+# NucleoG0B1RENoStLink instead: the same pins, flashed by an external probe.
+#
+
+package BlinkRigNucleoG0B1RE
+
+import Gpio
+import NucleoG0B1RE
+
+hardwareBoard BlinkRigNucleoG0B1RE {
+    overlays: NucleoG0B1RE
+}
+
+gpioPin Button {
+    pin: NucleoG0B1RE::BUTTON
+    mode: Gpio::PinInput
+    pull: Gpio::PullNone
+    activeLow: on
+}
+
+gpioPin Status {
+    pin: NucleoG0B1RE::LED
+    mode: Gpio::PinOutput
+    initial: off
+}
+
+gpioPin Relay {
+    pin: NucleoG0B1RE::D7
+    mode: Gpio::PinOutput
+    outputType: Gpio::OutputOpenDrain
+    activeLow: on
+    initial: off
+}
