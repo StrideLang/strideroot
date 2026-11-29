@@ -293,6 +293,36 @@ typeClass _PortAccess {
 	types: [AccessRegisters, AccessDriver]
 }
 
+# ---- Pins that need care ---------------------------------------------------------
+#
+# A program may use these pins, but gets a warning when a gpioPin does. The
+# hardware layer that knows why says so: the chip its strapping and debug
+# pins, the board what it wires to its pins. Pins a program can't use at all
+# are reserved instead (reservedBy). The warnings' words are in the compiler,
+# so they can be translated; a cautionNote adds the pin's own detail.
+#
+#   pinFeatures GPIO12 { port: GPIO bit: 12 caution: Gpio::CautionStrapping
+#                        cautionNote: "MTDI: held high at reset, the flash runs at 1.8 V" }
+
+constant CautionStrapping {
+	value: 1
+	meta: "Read at reset to choose how the chip boots (ESP32 GPIO0, 2, 5, 12 and 15): what is wired to it must let it reach its boot level"
+}
+
+constant CautionDebug {
+	value: 2
+	meta: "Carries the debug port (STM32 PA13 and PA14 for SWD): using it stops a probe from connecting while the program runs"
+}
+
+constant CautionBoardWired {
+	value: 3
+	meta: "The board wires something to it, such as a button, an LED or a sensor, which the program shares"
+}
+
+typeClass _PinCautions {
+	types: [CautionStrapping, CautionDebug, CautionBoardWired]
+}
+
 # ---- Pin functions -------------------------------------------------------------
 #
 # Every signal a pin can be routed to is a declaration of one of these kinds,
@@ -389,7 +419,10 @@ type _PinType {
 		typeProperty Bit { name: "bit" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "The bit in the port" },
 		typeProperty Number { name: "number" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "The pin number, when the label does not give it (D13 is 13)" },
 		typeProperty Adc { name: "adc" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "ADC channel" },
-		typeProperty PackagePin { name: "packagePin" allowedTypes: constrainedEntity { allowed: [_StringLiteral, _NoneLiteral] } default: none required: off meta: "FPGA package pin such as H17, instead of port and bit" }
+		typeProperty PackagePin { name: "packagePin" allowedTypes: constrainedEntity { allowed: [_StringLiteral, _NoneLiteral] } default: none required: off meta: "FPGA package pin such as H17, instead of port and bit" },
+		typeProperty ReservedBy { name: "reservedBy" allowedTypes: constrainedEntity { allowed: [_StringLiteral, _NoneLiteral] } default: none required: off meta: "What the board wires this pin to so that a program can't use it, such as 'UsbSerialBridge'. Applies to every label of the chip pin" },
+		typeProperty Caution { name: "caution" allowedTypes: constrainedEntity { allowed: [_PinCautions, _NoneLiteral] } default: none required: off meta: "Why a program using this pin gets a warning, usually Gpio::CautionBoardWired. Applies to every label of the chip pin" },
+		typeProperty CautionNote { name: "cautionNote" allowedTypes: constrainedEntity { allowed: [_StringLiteral, _NoneLiteral] } default: none required: off meta: "Added to the caution's warning: what is wired, e.g. 'BOOT button to ground'" }
 	]
 	inherits: [_Base]
 	meta: "A printed board label mapped to a chip pin. Two labels may name one chip pin."
@@ -467,10 +500,13 @@ type _PinFeaturesType {
 		typeProperty Interrupts { name: "interrupts" allowedTypes: constrainedList { allowed: [_PinInterrupts] } default: [] required: off meta: "Interrupt kinds this pin adds (AVR INT0 on PD2)" },
 		typeProperty InterruptSource { name: "interruptSource" allowedTypes: constrainedEntity { allowed: [_GpioInterruptSourceType, _Any, _NoneLiteral] } default: none required: off meta: "Hardware interrupt vector and enable/sense registers for this pin" },
 		typeProperty Routes { name: "routes" allowedTypes: constrainedList { allowed: [_PinRouteType] } default: [] required: off meta: "Functions this pin can carry" },
-		typeProperty ReservedBy { name: "reservedBy" allowedTypes: constrainedEntity { allowed: [_StringLiteral, _NoneLiteral] } default: none required: off meta: "Peripheral the runtime uses this pin for, such as Usart0" }
+		typeProperty ReservedBy { name: "reservedBy" allowedTypes: constrainedEntity { allowed: [_StringLiteral, _NoneLiteral] } default: none required: off meta: "What uses this pin so that a program can't: a peripheral the runtime uses (Usart0), or what a module wires to it (Flash, Psram)" },
+		typeProperty Caution { name: "caution" allowedTypes: constrainedEntity { allowed: [_PinCautions, _NoneLiteral] } default: none required: off meta: "Why a program using this pin gets a warning: Gpio::CautionStrapping, CautionDebug" },
+		typeProperty CautionNote { name: "cautionNote" allowedTypes: constrainedEntity { allowed: [_StringLiteral, _NoneLiteral] } default: none required: off meta: "Added to the caution's warning: the pin's own detail, e.g. 'MTDI: held high at reset, the flash runs at 1.8 V'" },
+		typeProperty Limits { name: "limits" allowedTypes: _Any default: none required: off meta: "What this pin allows, where it is less than the device's: a record keyed by gpioPin option, e.g. { mode: [Gpio::PinInput, Gpio::PinAnalog] pull: [Gpio::PullNone] } for an input-only pin. Options it doesn't name are as the device says" }
 	]
 	inherits: [_Base]
-	meta: "What one chip pin can do beyond the device's defaults"
+	meta: "What one chip pin can do beyond the device's defaults, or less than them (limits), and whether a program may use it"
 }
 
 type _GpioCapabilityType {

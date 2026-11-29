@@ -59,7 +59,7 @@ componentManifest Stm32F4 {
     frameworks: [ frameworkRequirement { framework: "STM32" minVersion: "1.0" } ]
     toolchains: [ componentRequirement { component: "arm-none-eabi-gcc" minVersion: "13" } ]
 
-    lifecycle: { support: Support::Current }
+    lifecycle: { support: Support::Stable }
 }
 ```
 
@@ -95,7 +95,7 @@ componentEntry Stm32F4 {
         componentVersion { version: "1.2.0" tag: "stm32f4/v1.2.0" commit: "<sha>" manifestSha256: "<hash>" }
     ]
     provides: { platforms: ["STM32F4"] boards: ["STM32F4Discovery"] devices: ["STM32F407VG"] }
-    lifecycle: { support: Support::Current }
+    lifecycle: { support: Support::Stable }
 }
 ```
 
@@ -169,7 +169,7 @@ a discontinued board can still be fully supported. So there are two axes:
 ```stride
 lifecycle: {
     production: Production::Active   # Active | NotRecommended | EndOfLife | Unknown (vendor status)
-    support: Support::Current        # Current | Deprecated | Archived (Stride's support)
+    support: Support::Stable         # Experimental | Preview | Stable | Deprecated | Archived (Stride's support)
     since: "2026-11"                 # when the status last changed
     replacedBy: STM32F407GDisc1      # a board or device to suggest instead
     note: "MB997B/C: no USB serial port; MB997D adds it"
@@ -189,8 +189,18 @@ What each value does:
 |---|---|---|
 | `production: NotRecommended` | A note | Shown, marked |
 | `production: EndOfLife` | A note naming `replacedBy` | Hidden unless `--all` |
+| `support: Experimental` / `Preview` | The level's warning | Shown, marked |
 | `support: Deprecated` | A warning, with the version support ends in | Shown, marked |
 | `support: Archived` | An error unless `--allow-archived`; the component stays fetchable | Hidden unless `--all` |
+
+The support levels are declared in `library/1.0/Support.stride`, each with
+`warn: on` or `off`, and the compiler reads them from there. The warning's
+words are in the compiler (`LangError::FrameworkSupport`), so they can be
+translated. Frameworks use them today, as `support:` and `supportNote:` in
+their `_frameworkDescription`; a framework that does not say is
+`Experimental`. A build prints the warning at the program's `use` line.
+`Archived` is only a warning so far: the error and `--allow-archived` are
+still to do.
 
 The index carries the same lifecycle, so listings need no download. An
 archived component moves to the index's `archive` section, but its tags stay,

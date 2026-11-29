@@ -600,6 +600,22 @@ type _PlatformType {
 	]
 }
 
+# The levels are in Support.stride.
+type _SupportLevelType {
+	typeName: "supportLevel"
+	properties: [
+		typeProperty Warn {
+			name: "warn"
+			allowedTypes: _SwitchLiteral
+			default: off
+			required: off
+			meta: "on when stride build warns about a program that uses something at this level. The warning's words are in the compiler, so they can be translated"
+		}
+	]
+	inherits: [_Base]
+	meta: "A level of Stride's support"
+}
+
 type _FrameworkDescriptionType {
 	typeName: "_frameworkDescription"
 	properties: [
@@ -639,6 +655,20 @@ type _FrameworkDescriptionType {
 			default: none
 			required: off
 			meta: "How stride build turns the program into firmware with this framework's runtime, e.g. 'Stm32'. A framework that inherits another uses its builder."
+		},
+		typeProperty SupportLevel {
+			name: "support"
+			allowedTypes: constrainedEntity { allowed: [_SupportLevelType] }
+			default: Support::Experimental
+			required: off
+			meta: "How far along Stride's support for this framework is (Support.stride). stride build prints the level's warning, so a framework is Experimental until its description says otherwise. Not inherited: each framework states its own."
+		},
+		typeProperty SupportNote {
+			name: "supportNote"
+			allowedTypes: constrainedEntity { allowed: [_StringLiteral, _NoneLiteral] }
+			default: none
+			required: off
+			meta: "Printed after the level's warning: what is missing, where it was tested, or what replaces a deprecated framework."
 		}
 	]
 	inherits: [_Base]

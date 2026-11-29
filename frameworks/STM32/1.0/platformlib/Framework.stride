@@ -11,12 +11,14 @@
 #
 
 import Codegen
+import Support
 
 _frameworkDescription _STM32_Framework {
     frameworkName: "STM32"
     defaultDataType: Real
     codegen: Codegen::Llvm
     firmwareBuilder: "Stm32"
+    support: Support::Preview
 }
 
 alias PlatformDomain {

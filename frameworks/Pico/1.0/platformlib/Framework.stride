@@ -8,11 +8,13 @@
 #
 
 import Codegen
+import Support
 
 _frameworkDescription _PicoFramework {
     frameworkName: "Pico"
     defaultDataType: Real
     codegen: Codegen::Llvm
+    support: Support::Preview
 }
 
 alias PlatformDomain {

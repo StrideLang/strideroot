@@ -29,8 +29,9 @@
 # debug probe, and `--upload-method=<kind>` picks an entry by its kind.
 #
 # The entity type is the tool. Each kind adds only its own options to the
-# ones every flasher has. Running a tool is implemented in stridec; a new
-# kind needs a type here and a runner there.
+# ones every flasher has. openocd, probeRs, avrdude, arduinoCli and picotool
+# have runners in stridec. Any other tool needs no new kind or runner:
+# describe its command line with a commandFlasher.
 #
 
 package Flasher
@@ -105,6 +106,47 @@ type _ArduinoCliType {
 	]
 	inherits: [_SerialFlasherType]
 	meta: "arduino-cli upload"
+}
+
+# Any other tool, run from data alone: a program and its command line, with
+# no runner in stridec. Each {name} in `arguments` is replaced by
+#
+#   {elf} {hex} {bin} {uf2}  a firmware file the build made, next to the ELF
+#   {port}                   the serial port: --port, or found by the board's usb ids
+#   {cpu} {board}            the device's cpu and the board's name
+#   {<key>}                  a key of `values`, else another property of the entry
+#
+# `values` is a record, so each layer adds the keys it knows and they merge
+# key by key: the device knows the chip and its offsets, the board the baud
+# rate its USB-serial bridge manages.
+#
+#   device ESP32 {
+#       flashers: [ commandFlasher Esptool {
+#           program: "esptool"
+#           arguments: ["--chip", "{chip}", "--port", "{port}", "--baud", "{baud}",
+#                       "write_flash", "{appOffset}", "{bin}"]
+#           values: { chip: "esp32" appOffset: "0x10000" baud: 460800 }
+#       } ]
+#   }
+#   hardwareBoard MyEsp32Board {
+#       overlays: ESP32
+#       flashers: [ commandFlasher Esptool { values: { baud: 921600 } } ]
+#   }
+#
+# `stride flash --upload-method=esptool` picks it by its name in lower case.
+# Name it after its tool, but not after a kind above (OpenOCD, ProbeRs, ...):
+# those names go to their own runners. Write {{ and }} for literal braces.
+type _CommandFlasherType {
+	typeName: "commandFlasher"
+	properties: [
+		typeProperty Program { name: "program" allowedTypes: _StringLiteral default: "" required: off meta: "The executable, found in PATH, e.g. 'esptool'. Usually stated once, in the device or family layer" },
+		typeProperty Tool { name: "tool" allowedTypes: _StringLiteral default: "" required: off meta: "The tool's ToolManager name (tools/<Tool>.stride), searched when it isn't in PATH" },
+		typeProperty Arguments { name: "arguments" allowedTypes: constrainedList { allowed: [_StringLiteral] } default: [] required: off meta: "The command line after the program, with {placeholders}" },
+		typeProperty Values { name: "values" allowedTypes: _Any default: none required: off meta: "A record of the values {placeholders} name, merged key by key across layers: { chip: 'esp32' baud: 460800 }" },
+		typeProperty Probe { name: "probe" allowedTypes: _SwitchLiteral default: off required: off meta: "on when the tool reaches the chip through a debug probe, so --probe can pick it" }
+	]
+	inherits: [_FlasherType]
+	meta: "A flashing tool described by its command line"
 }
 
 # Through the chip's USB bootloader (RP2040/RP2350 BOOTSEL).

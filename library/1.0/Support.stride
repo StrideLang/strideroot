@@ -1,0 +1,56 @@
+#
+# Stride Support Package
+#
+# How far along Stride's support for something is. A framework states its
+# level in its description, and stride build warns when a program uses a
+# framework at a level that has `warn: on`:
+#
+#   _frameworkDescription _Esp32Framework {
+#       frameworkName: "ESP32"
+#       support: Support::Experimental
+#       supportNote: "only tested on ESP32-DevKitC V4"
+#   }
+#
+# prints, at the program's `use` line:
+#
+#   Warning: Framework 'ESP32' is experimental: ... (only tested on ESP32-DevKitC V4)
+#
+# A framework that doesn't say is Experimental: the default is in the
+# _frameworkDescription type (Framework.stride). The levels run in order: a
+# framework starts Experimental, becomes Preview and then Stable, and at the
+# end of its life Deprecated and then Archived. Devices and boards will take
+# the same levels (see doc/hardware_components.md, "Lifecycle").
+#
+# Whether a level warns is decided here. The warning's words are in the
+# compiler (LangError::FrameworkSupport in strideparser), so they can be
+# translated. A new level needs its words there too; until then the warning
+# names the level. The supportLevel type is in Framework.stride, with the
+# other schema types.
+#
+
+package Support
+
+supportLevel Experimental {
+	warn: on
+	meta: "New or partial support: may not work on hardware, and may change without notice. The default for a framework that does not state a level"
+}
+
+supportLevel Preview {
+	warn: on
+	meta: "Works on the hardware it was tested on, but has known gaps and may still change"
+}
+
+supportLevel Stable {
+	warn: off
+	meta: "Supported: tested, and changed only with notice"
+}
+
+supportLevel Deprecated {
+	warn: on
+	meta: "Still works, but will be removed. Say what replaces it in the framework's supportNote"
+}
+
+supportLevel Archived {
+	warn: on
+	meta: "No longer maintained or tested; kept so old projects still build"
+}
