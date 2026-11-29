@@ -67,7 +67,7 @@ type _Buffer {
 		},
 		typeProperty CapacityPort {
 			name: "capacity"
-			allowedTypes: _IntegerTypes
+			allowedTypes: _IntLiteral
 			required: on
 			meta: "Maximum number of samples the buffer can hold"
 		},

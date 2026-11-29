@@ -1,0 +1,30 @@
+#
+# STMicroelectronics STM32F407VG (LQFP100): an STM32F4xx with 1 MB of flash
+# and 128 KB of main SRAM (SRAM1 + SRAM2 at 0x20000000; the 64 KB of CCM at
+# 0x10000000 is not used yet).
+#
+
+import STM32F4xx
+
+device STM32F407VG {
+    overlays: STM32F4xx
+    memory: {
+        flash: 1048576
+        ram: 131072
+    }
+    # DAC_OUT1 and DAC_OUT2, added to the family's ADC inputs on the same
+    # pins (the F401 and F411 have no DAC)
+    pinFeatures: [
+        pinFeatures PA4 { port: GPIOA bit: 4 dac: 1 },
+        pinFeatures PA5 { port: GPIOA bit: 5 dac: 2 }
+    ]
+    peripherals: [
+        adc ADC2 @ 0x40012100 { ip: "stm32.adc.v2" bus: "apb2" clockGate: { register: 0x40023844 bit: 9 } channels: 16 },
+        adc ADC3 @ 0x40012200 { ip: "stm32.adc.v2" bus: "apb2" clockGate: { register: 0x40023844 bit: 10 } channels: 16 },
+        dac DAC @ 0x40007400 { ip: "stm32.dac.v1" bus: "apb1" clockGate: { register: 0x40023840 bit: 29 } channels: 2 }
+    ]
+    flashers: [
+        probeRs ProbeRs { chip: "STM32F407VGTx" }
+    ]
+    meta: "STM32F407VG ARM Cortex-M4 @ 168 MHz, 1 MB flash, 128 KB main SRAM (+64 KB CCM), single-precision FPU"
+}

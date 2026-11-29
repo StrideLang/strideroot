@@ -32,6 +32,13 @@ type _Module {
 type _Reaction {
 	typeName: "reaction"
 	properties: [
+		typeProperty TerminateWhen {
+			name: "terminateWhen"
+			allowedTypes: constrainedEntity { allowed: [_StreamType, _Streamable, _Switch, _Signal, _NoneLiteral] }
+			default: none
+			required: off
+			meta: "Switch that ends the reaction. It exits immediately after any stream that turns it on: the rest of the streams are not run."
+		},
 		typeProperty Contraints {
 			name: "constraints"
 			allowedTypes: constrainedList { allowed: [_StreamType, _Constraint, _Any] }

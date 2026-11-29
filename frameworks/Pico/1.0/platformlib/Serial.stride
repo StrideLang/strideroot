@@ -3,6 +3,7 @@
 platformModule __PicoSerialWriteByte {
     inputs: [UInt8]
     outputs: []
+    resources: [_PicoSerial]
     processing: "@__stride_pico_serial_write_byte"
     inherits: [_Signal]
 }
@@ -10,6 +11,7 @@ platformModule __PicoSerialWriteByte {
 platformModule __PicoSerialPrintInt {
     inputs: [Int]
     outputs: []
+    resources: [_PicoSerial]
     processing: "@__stride_pico_serial_print_int"
     inherits: [_Signal]
 }
@@ -17,6 +19,7 @@ platformModule __PicoSerialPrintInt {
 platformModule __PicoSerialPrintReal {
     inputs: [Real]
     outputs: []
+    resources: [_PicoSerial]
     processing: "@__stride_pico_serial_print_real"
     inherits: [_Signal]
 }
@@ -24,6 +27,7 @@ platformModule __PicoSerialPrintReal {
 platformModule __PicoSerialNewLine {
     inputs: []
     outputs: []
+    resources: [_PicoSerial]
     processing: "@__stride_pico_serial_newline"
     inherits: [_Signal]
 }
@@ -32,6 +36,7 @@ platformModule __PicoSerialNewLine {
 platformModule __PicoSerialReadByte {
     inputs: []
     outputs: [Int]
+    resources: [_PicoSerial]
     processing: "@__stride_pico_serial_read_byte"
     inherits: [_Signal]
 }

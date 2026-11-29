@@ -244,8 +244,9 @@ type _DeviceType {
 		typeProperty Platform {
 			name: "platform"
 			allowedTypes: _Any
-			required: on
-			meta: "Parent platform reference (e.g. Pico)"
+			default: none
+			required: off
+			meta: "Ignored, kept so older files still check. A device belongs to no platform: the platforms that run it list it in their supportedDevices."
 		},
 		typeProperty Overlays {
 			name: "overlays"
@@ -315,7 +316,7 @@ type _DeviceType {
 			allowedTypes: constrainedList { allowed: [_Any] }
 			default: []
 			required: off
-			meta: "Peripheral instances at their base addresses: usart USART2 @ 0x40004400 { ip: bus: enable: }. See Peripheral.stride."
+			meta: "Peripheral instances at their base addresses: usart USART2 @ 0x40004400 { ip: bus: clockGate: }. See Peripheral.stride."
 		},
 		typeProperty GpioLayout {
 			name: "gpioLayout"
@@ -457,7 +458,7 @@ type _HardwareBoardType {
 			allowedTypes: _Any
 			default: none
 			required: off
-			meta: "Parent platform reference (e.g. AVR). A board that overlays another board inherits it."
+			meta: "Ignored, kept so older files still check. A board belongs to no platform: the platforms that run it list its device in their supportedDevices."
 		},
 		typeProperty Overlays {
 			name: "overlays"
@@ -495,7 +496,7 @@ type _HardwareBoardType {
 		},
 		typeProperty Image {
 			name: "image"
-			allowedTypes: constrainedList { allowed: [_Any] }
+			allowedTypes: constrainedList { allowed: [_ImageStepType] }
 			default: []
 			required: off
 			meta: "Steps that turn the linked program into the file that is flashed"
@@ -537,6 +538,21 @@ type _HardwareBoardType {
 		}
 	]
 	inherits: [_Base]
+}
+
+# One step of a board's `image`, e.g. step Hex { kind: "hex" }.
+type _ImageStepType {
+	typeName: "step"
+	properties: [
+		typeProperty Kind {
+			name: "kind"
+			allowedTypes: _StringLiteral
+			required: on
+			meta: "The file it makes, also its extension: 'hex', 'bin' or 'uf2'"
+		}
+	]
+	inherits: [_Base]
+	meta: "A step that turns the linked program into the file that is flashed"
 }
 
 type _PlatformType {

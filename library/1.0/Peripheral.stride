@@ -11,9 +11,9 @@
 #           uart USART2 @ 0x40004400 {
 #               ip: "stm32.usart.v1"
 #               bus: "apb1"
-#               enable: { register: 0x40023840 bit: 17 }
+#               clockGate: { register: 0x40023840 bit: 17 }
 #           },
-#           i2c I2C1 @ 0x40005400 { ip: "stm32.i2c.v1" bus: "apb1" enable: { register: 0x40023840 bit: 21 } }
+#           i2c I2C1 @ 0x40005400 { ip: "stm32.i2c.v1" bus: "apb1" clockGate: { register: 0x40023840 bit: 21 } }
 #       ]
 #   }
 #
@@ -38,7 +38,7 @@ type _PeripheralType {
 	properties: [
 		typeProperty Ip { name: "ip" allowedTypes: _StringLiteral required: on meta: "Register-level design and version, e.g. 'stm32.usart.v1'. Drivers are written per ip." },
 		typeProperty Bus { name: "bus" allowedTypes: _StringLiteral default: "" required: off meta: "The clock that feeds it, named as in the device's clocks, e.g. 'apb1'" },
-		typeProperty Enable { name: "enable" allowedTypes: _Any default: none required: off meta: "Clock gate set before it is used: { register: bit: }" },
+		typeProperty ClockGate { name: "clockGate" allowedTypes: _Any default: none required: off meta: "The register bit that turns on its clock, set before it is used: { register: bit: } (STM32 RCC_APB1ENR USART2EN)" },
 		typeProperty Reset { name: "reset" allowedTypes: _Any default: none required: off meta: "Reset line: { register: bit: }" },
 		typeProperty AlsoAs { name: "alsoAs" allowedTypes: constrainedList { allowed: [_StringLiteral] } default: [] required: off meta: "Other kinds this instance can work as, e.g. ['i2s'] for a SPI that also does I2S" }
 	]

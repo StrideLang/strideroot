@@ -1,0 +1,99 @@
+#
+# Raspberry Pi Pico 2 - RP2350 Device Overlay
+#
+
+import Gpio
+import CortexM33
+import QualityPolicy
+import PicoResources
+import Flasher
+
+device RP2350 {
+    overlays: CortexM33
+    cpu: "cortex-m33"
+    compilerFlags: "-march=armv8-m.main -mcpu=cortex-m33 -mfpu=fpv5-sp-d16 -mfloat-abi=hard"
+    clock: 150000000
+    memory: {
+        flash: 4194304
+        ram: 532480
+    }
+    ports: [
+        gpioPort SIO {
+            width: 32
+            input: 0xD0000004
+            direction: 0xD0000030
+            output: 0xD0000010
+            outputSet: 0xD0000018
+            outputClear: 0xD0000020
+            outputToggle: 0xD0000028
+            directionSet: 0xD0000038
+            directionClear: 0xD0000040
+            fields: [
+                gpioField Function {
+                    option: Gpio::_PinFunctions
+                    register: 0x40028004
+                    pinStride: 8
+                    bitsPerPin: 5
+                    shift: 0
+                    options: [Gpio::PinGpio]
+                    codes: [5]
+                },
+                gpioField Direction {
+                    option: Gpio::_PinModes
+                    register: 0xD0000030
+                    bitsPerPin: 1
+                    options: [Gpio::PinInput, Gpio::PinOutput]
+                    codes: [0, 1]
+                },
+                gpioField Isolation {
+                    option: Gpio::_PinModes
+                    register: 0x40038004
+                    pinStride: 4
+                    bitsPerPin: 1
+                    shift: 8
+                    options: [Gpio::PinInput, Gpio::PinOutput]
+                    codes: [0, 0]
+                },
+                gpioField Pull {
+                    option: Gpio::_PinPulls
+                    register: 0x40038004
+                    pinStride: 4
+                    bitsPerPin: 2
+                    shift: 2
+                    options: [Gpio::PullNone, Gpio::PullDown, Gpio::PullUp]
+                    codes: [0, 1, 2]
+                }
+            ]
+        }
+    ]
+    # ADC inputs AIN0-AIN3 on the RP2350A (AIN4 is the internal temperature
+    # sensor). The RP2350B has AIN0-AIN7 on GPIO40-GPIO47 instead.
+    pinFeatures: [
+        pinFeatures GPIO26 { port: SIO bit: 26 adc: 0 },
+        pinFeatures GPIO27 { port: SIO bit: 27 adc: 1 },
+        pinFeatures GPIO28 { port: SIO bit: 28 adc: 2 },
+        pinFeatures GPIO29 { port: SIO bit: 29 adc: 3 }
+    ]
+    gpio: gpioCapabilities {
+        emulated: [Gpio::OutputOpenDrain]
+        interrupts: [Gpio::InterruptNone, Gpio::InterruptRising, Gpio::InterruptFalling, Gpio::InterruptBothEdges]
+    }
+    resources: [
+        PicoHardwareInterpolator,
+        CortexM33HardwareFpu
+    ]
+    
+    # Overrides: RP2350 has single-cycle hardware FPU; Direct/Hardware is optimal
+    devicePolicies: [
+        policyBinding [] {
+            policy: QualityPolicy::Optimal
+            function: [ Sin,        Cos        ]
+            target:   [ Sin@Direct, Cos@Direct ]
+        }
+    ]
+    flashers: [
+        openocd OpenOCD { target: "target/rp2350.cfg" },
+        probeRs ProbeRs { chip: "RP2350" }
+    ]
+    meta: "Dual ARM Cortex-M33 with hardware single-precision FPU and DSP instructions"
+}

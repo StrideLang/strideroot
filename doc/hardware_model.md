@@ -4,7 +4,7 @@ Status: the peripheral entity, `@` addresses, the family layer, `gpioLayout`
 and the console are implemented for STM32F4/F7. Generated device files,
 per-kind drivers and multi-core devices are plans.
 
-How to add a device or board: `platforms/AGENTS.md`. Clocks:
+How to add a device or board: `hardware/AGENTS.md`. Clocks:
 `clocking.md`. Distribution and lifecycle: `hardware_components.md`.
 
 ## Goals
@@ -43,9 +43,9 @@ Until then, keep the duplication small and identical.
 import Peripheral
 
 peripherals: [
-    uart USART2 @ 0x40004400 { ip: "stm32.usart.v1" bus: "apb1" enable: { register: 0x40023840 bit: 17 } },
-    spi SPI2 @ 0x40003800 { ip: "stm32.spi.v1" bus: "apb1" enable: { register: 0x40023840 bit: 14 } alsoAs: ["i2s"] },
-    i2c I2C1 @ 0x40005400 { ip: "stm32.i2c.v1" bus: "apb1" enable: { register: 0x40023840 bit: 21 } }
+    uart USART2 @ 0x40004400 { ip: "stm32.usart.v1" bus: "apb1" clockGate: { register: 0x40023840 bit: 17 } },
+    spi SPI2 @ 0x40003800 { ip: "stm32.spi.v1" bus: "apb1" clockGate: { register: 0x40023840 bit: 14 } alsoAs: ["i2s"] },
+    i2c I2C1 @ 0x40005400 { ip: "stm32.i2c.v1" bus: "apb1" clockGate: { register: 0x40023840 bit: 21 } }
 ]
 ```
 
@@ -64,7 +64,7 @@ peripherals: [
   `rp.pl011.v1`. Drivers, register layouts and code generators are keyed by
   `ip`, never by chip. A new chip that reuses known designs needs only data.
 - **One base type, small kinds.** `_PeripheralType` holds what every
-  instance has: `ip`, `bus` (its clock domain), `enable` (clock gate),
+  instance has: `ip`, `bus` (its clock domain), `clockGate` (the bit that turns on its clock),
   `reset` and `alsoAs`. A kind adds only what code generation needs to
   choose or check something: `timer { width channels }`,
   `adc { bits channels }`, `dma { channels }`. Register-level detail belongs

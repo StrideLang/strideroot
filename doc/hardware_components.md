@@ -16,10 +16,17 @@ stm32f4-1.2.0/
 ├── Component.stride
 ├── checksums.sha256
 ├── stride.sig
-├── platforms/STM32F4/{Platform.stride, devices/, boards/, resources/}
-├── systems/STM32F4/1.0/System.stride
-└── cores/CortexM4.stride            # only when no other component provides it
+├── platforms/STM32F4/{Platform.stride, resources/}
+├── hardware/stm32f4/{devices/, boards/}
+└── systems/STM32F4/1.0/System.stride
 ```
+
+Boards, devices and cores name no platform: a platform lists the chips it
+runs in `supportedDevices`. So a family's `hardware/<family>/` can ship
+without a platform, and the cores are a component of their own
+(`hardware/cortex-m/cores/`). A component holding only a board, such as a
+user's own, is just `hardware/<family>/boards/<Board>.stride` plus a
+dependency on the component that provides its device.
 
 Frameworks with runtimes (`frameworks/STM32/1.0/{platformlib,runtime}`) are
 components of their own, because several hardware components share them.
@@ -90,7 +97,7 @@ One git repository, `StrideLang/stride-index`, holds `Index.stride`:
 componentEntry Stm32F4 {
     name: "stm32f4"
     git: "https://github.com/StrideLang/strideroot.git"
-    path: "platforms/STM32F4"          # sparse-checkout paths, for monorepo components
+    paths: ["platforms/STM32F4", "hardware/stm32f4", "systems/STM32F4"]  # sparse-checkout paths, for monorepo components
     versions: [
         componentVersion { version: "1.2.0" tag: "stm32f4/v1.2.0" commit: "<sha>" manifestSha256: "<hash>" }
     ]
@@ -112,7 +119,7 @@ tag:
 
 ```text
 git clone --filter=blob:none --sparse --depth 1 --branch stm32f4/v1.2.0 <git> <cache>
-git -C <cache> sparse-checkout set platforms/STM32F4 systems/STM32F4
+git -C <cache> sparse-checkout set platforms/STM32F4 hardware/stm32f4 systems/STM32F4
 ```
 
 - Components go to `~/.stride/components/<name>-<version>/`. They are
@@ -150,7 +157,7 @@ These extend the spec's `stride component init | check | pack | sign | verify`:
 | `stride component outdated` | Lists newer versions and lifecycle changes |
 | `stride component remove <name>` | Removes a component from the project |
 | `stride component list` | Lists installed components and their versions |
-| `stride component init --hardware` | Scaffolds a board component for a user's own board, with `Component.stride`, `platforms/<P>/boards/<Board>.stride` and a test rig |
+| `stride component init --hardware` | Scaffolds a board component for a user's own board, with `Component.stride`, `hardware/<family>/boards/<Board>.stride` and a test rig |
 
 ### User-designed boards
 
@@ -211,9 +218,10 @@ so locked projects still build.
 | Today | Component |
 |---|---|
 | `frameworks/STM32/1.0` | `stm32` (Framework) |
-| `platforms/STM32F4` and `systems/STM32F4` | `stm32f4` (Hardware) |
-| `platforms/STM32F7` and `systems/STM32F7`, `systems/SaturnM7` | `stm32f7` (Hardware); SaturnM7 could be its own board component |
-| `cores/*.stride` | `cortex-m` and `avr` (Hardware, cores only) |
+| `platforms/STM32F4`, `hardware/stm32f4` and `systems/STM32F4` | `stm32f4` (Hardware) |
+| `platforms/STM32F7`, `hardware/stm32f7` and `systems/STM32F7`, `systems/SaturnM7` | `stm32f7` (Hardware); SaturnM7 could be its own board component |
+| `hardware/cortex-m` | `cortex-m` (Hardware, cores only) |
+| `hardware/avr` (with its `cores/`) | `avr` (Hardware) |
 | `library/` | stays in strideroot: the language's standard library |
 | arm-none-eabi-gcc, OpenOCD, picotool | Toolchain components that point at vendor downloads, extending `ToolManager` |
 

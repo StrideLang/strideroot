@@ -72,7 +72,7 @@ stride flash PortableBlink.stride -D Board::F746Disco         # Flash STM32F746G
 ```
 
 `stride build` finds the `BlinkRig*` file next to the program first, then the
-board it overlays in `platforms/<Platform>/boards`. AVR builds use `avr-gcc`
+board it overlays in `hardware/<family>/boards`. AVR builds use `avr-gcc`
 (installed by Arduino IDE); Pico builds use `pico-sdk` and `arm-none-eabi-gcc`
 (`stride doctor` shows what is installed).
 

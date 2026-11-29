@@ -72,7 +72,7 @@ A clock tree is a graph of nodes, declared in the family (or generated, see
 | `pll` | Input divider, multiplier and output dividers | ranges for each factor; VCO input and output ranges; fractional part |
 | `divider` | Prescaler | allowed values |
 | `mux` | Picks one of its inputs | the inputs |
-| `gate` | A clock enable feeding one peripheral | (what `enable:` is today) |
+| `gate` | A clock enable feeding one peripheral | (what `clockGate:` is today) |
 | `clockDomain` | A named clock that consumers refer to (`sysclk`, `hclk`, `apb1`, `pll48`, `i2s`) | max frequency, which may depend on power mode |
 
 Every adjustable node maps to a register field and an encoding:

@@ -54,7 +54,7 @@ domainResource _DomainFunction {
 # Runs once, before the first tick.
 _domainDefinition RootDomain {
 	framework: _STM32_Framework
-	requiresResources: [_RootContext, _STM32Processor, _STM32FlashMemory, _STM32Sram]
+	requiresResources: [_RootContext, _STM32Processor, _STM32FlashMemory, _STM32Sram, _STM32Serial, _STM32Gpio, _STM32MathLib]
 	providesResources: [_DomainFunction]
 	rate: -1
 	substitutions: [ ]
@@ -67,7 +67,7 @@ _domainDefinition RootDomain {
 _domainDefinition STM32TickDomain {
 	framework: _STM32_Framework
 	parentDomain: RootDomain
-	requiresResources: [_RootContext, _STM32Processor, _STM32FlashMemory, _STM32Sram, _STM32Timer]
+	requiresResources: [_RootContext, _STM32Processor, _STM32FlashMemory, _STM32Sram, _STM32Timer, _STM32Serial, _STM32Gpio, _STM32MathLib]
 	providesResources: [_DomainFunction]
 	rate: 1000
 	execution: ExecutionCooperative
@@ -83,7 +83,7 @@ _domainDefinition STM32TickDomain {
 _domainDefinition STM32LoopDomain {
 	framework: _STM32_Framework
 	parentDomain: RootDomain
-	requiresResources: [_RootContext, _STM32Processor, _STM32FlashMemory, _STM32Sram]
+	requiresResources: [_RootContext, _STM32Processor, _STM32FlashMemory, _STM32Sram, _STM32Serial, _STM32Gpio, _STM32MathLib]
 	providesResources: [_DomainFunction]
 	rate: 0
 	execution: ExecutionCooperative

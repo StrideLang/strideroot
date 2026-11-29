@@ -54,7 +54,7 @@ domainResource _DomainFunction {
 # Runs once, before the first tick.
 _domainDefinition RootDomain {
 	framework: _PicoFramework
-	requiresResources: [_RootContext, _PicoProcessor, _PicoFlashMemory, _PicoSram]
+	requiresResources: [_RootContext, _PicoProcessor, _PicoFlashMemory, _PicoSram, _PicoSerial, _PicoGpio, _PicoMathLib]
 	providesResources: [_DomainFunction]
 	rate: -1
 	substitutions: [ ]
@@ -67,7 +67,7 @@ _domainDefinition RootDomain {
 _domainDefinition PicoTickDomain {
 	framework: _PicoFramework
 	parentDomain: RootDomain
-	requiresResources: [_RootContext, _PicoProcessor, _PicoFlashMemory, _PicoSram, _PicoTimer]
+	requiresResources: [_RootContext, _PicoProcessor, _PicoFlashMemory, _PicoSram, _PicoTimer, _PicoSerial, _PicoGpio, _PicoMathLib]
 	providesResources: [_DomainFunction]
 	rate: 1000
 	execution: ExecutionCooperative
@@ -83,7 +83,7 @@ _domainDefinition PicoTickDomain {
 _domainDefinition PicoLoopDomain {
 	framework: _PicoFramework
 	parentDomain: RootDomain
-	requiresResources: [_RootContext, _PicoProcessor, _PicoFlashMemory, _PicoSram]
+	requiresResources: [_RootContext, _PicoProcessor, _PicoFlashMemory, _PicoSram, _PicoSerial, _PicoGpio, _PicoMathLib]
 	providesResources: [_DomainFunction]
 	rate: 0
 	execution: ExecutionCooperative

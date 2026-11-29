@@ -1,0 +1,59 @@
+#
+# Saturn M7 (STM32F769BI).
+#
+# A project uses a pin through a gpioPin in its own hardware file:
+#   gpioPin Status { pin: SaturnM7::LED mode: Gpio::PinOutput }
+#
+
+package SaturnM7
+
+import STM32F769BI
+
+hardwareBoard SaturnM7 {
+    overlays: STM32F769BI
+    pins: [
+        pin PA0 { port: GPIOA bit: 0 },
+        pin PA1 { port: GPIOA bit: 1 },
+        pin PA2 { port: GPIOA bit: 2 },
+        pin PA3 { port: GPIOA bit: 3 },
+        pin PA4 { port: GPIOA bit: 4 },
+        pin PA5 { port: GPIOA bit: 5 },
+        pin PA6 { port: GPIOA bit: 6 },
+        pin PA7 { port: GPIOA bit: 7 },
+        pin PB0 { port: GPIOB bit: 0 },
+        pin PB1 { port: GPIOB bit: 1 },
+        pin PC0 { port: GPIOC bit: 0 },
+        pin PC1 { port: GPIOC bit: 1 },
+        pin PC2 { port: GPIOC bit: 2 },
+        pin PC3 { port: GPIOC bit: 3 },
+        pin PC4 { port: GPIOC bit: 4 },
+        pin PC5 { port: GPIOC bit: 5 },
+        pin PK0 { port: GPIOK bit: 0 },
+        pin PK1 { port: GPIOK bit: 1 },
+        pin PK2 { port: GPIOK bit: 2 },
+        pin PK3 { port: GPIOK bit: 3 },
+        pin LED { port: GPIOK bit: 3 }
+    ]
+    # No console: the board's serial wiring isn't described yet, so Print
+    # goes nowhere. Add console: { peripheral: tx: rx: select: } when it is.
+    flashers: [
+        openocd OpenOCD {
+            interface: "interface/ftdi/saturnM7-FT232H.cfg"
+            speed: 4000
+            transport: "swd"
+        }
+    ]
+    image: [
+        step Bin { kind: "bin" },
+        step Hex { kind: "hex" }
+    ]
+    toolchain: {
+        cc: "ArmCrosscompiler"
+        ar: "ArmCrosscompiler"
+        ld: "ArmCrosscompiler"
+        objcopy: "ArmCrosscompiler"
+        size: "ArmCrosscompiler"
+        upload: "OpenOCD"
+    }
+    meta: "Saturn M7: STM32F769BI Cortex-M7 at 216 MHz, 2 MB flash, 512 KB SRAM"
+}

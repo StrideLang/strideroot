@@ -1,0 +1,57 @@
+#
+# Stride Buffer Package
+#
+# The modes and trigger modes of a buffer:
+#
+#   buffer Window {
+#       type: Real
+#       capacity: 8
+#       mode: Buffer::ModeSliding
+#       triggerMode: Buffer::TriggerHalf
+#   }
+#
+# The compiler reads these by name (see bufferspec.cpp); the values are their
+# order there. doc/language/buffers.md describes each one.
+#
+
+package Buffer
+
+constant ModeSliding {
+	value: 0
+	meta: "Rolling window: one sample per write, read as frames (the default)"
+}
+
+constant ModeFifo {
+	value: 1
+	meta: "Queued transport. Not implemented yet"
+}
+
+constant ModeOverlapAdd {
+	value: 2
+	meta: "Frame accumulation. Not implemented yet"
+}
+
+constant ModeTable {
+	value: 3
+	meta: "Random-access table: written as a block of capacity elements, or by index"
+}
+
+constant TriggerFull {
+	value: 0
+	meta: "ready turns on when a write fills the last slot"
+}
+
+constant TriggerHalf {
+	value: 1
+	meta: "ready turns on at the midpoint and at the end"
+}
+
+constant TriggerQuarter {
+	value: 2
+	meta: "ready turns on at every quarter of the capacity"
+}
+
+constant TriggerPeriodic {
+	value: 3
+	meta: "ready turns on every hop samples"
+}
