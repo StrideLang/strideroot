@@ -1,7 +1,8 @@
 # Clocking in Stride
 
-Status: plan. Step 1 is implemented for STM32F2/F4/F7 and STM32G0, and the
-rest is design.
+Status: plan. Step 1 is implemented for STM32F2/F4/F7 and STM32G0. Step 2
+has started: the clock-tree schema and its frequency evaluator exist, but the
+build doesn't use them yet. The rest is design.
 
 ## Why
 
@@ -78,6 +79,112 @@ power PWR @ 0x40007000 { ip: "stm32.pwr.g0" bus: "apb" clockGate: { ... } },
 The runtime reads the addresses from the header (`STRIDE_RCC_BASE`,
 `STRIDE_FLASH_BASE`, `STRIDE_PWR_BASE`) and picks its sequence with
 `STRIDE_RCC_F4` or `STRIDE_RCC_G0`.
+
+## Step 2 (started): the clock tree
+
+`library/1.0/ClockTree.stride` defines the node kinds. A device lists its
+nodes in `clockTree`, says how each is set in `clockSettings`, and names the
+node the core runs from in `coreClock`:
+
+```stride
+coreClock: Hclk
+clockTree: [
+    oscillator Hsi { frequency: 16000000 },
+    crystalInput Hse { min: 4000000 max: 26000000 },
+    mux PllSource { inputs: [Hsi, Hse] },
+    pll MainPll {
+        input: PllSource
+        refDivider: { min: 2 max: 63 }
+        multiplier: { min: 50 max: 432 }
+        vcoIn: { min: 950000 max: 2100000 }
+        vcoOut: { min: 100000000 max: 432000000 }
+    },
+    divider PllP { input: MainPll divide: { values: [2, 4, 6, 8] } },
+    mux Sysclk { inputs: [Hsi, Hse, PllP] max: 168000000 },
+    divider Hclk { input: Sysclk divide: { values: [1, 2, 4, 8, 16, 64, 128, 256, 512] } max: 168000000 }
+]
+clockSettings: [
+    clockSetting PllSource { select: Hsi },
+    clockSetting MainPll { refDivider: 16 multiplier: 336 },
+    clockSetting PllP { divide: 2 },
+    clockSetting Sysclk { select: PllP },
+    clockSetting Hclk { divide: 1 }
+]
+```
+
+| Kind | What it is | Its data | Its setting |
+|---|---|---|---|
+| `oscillator` | Fixed source inside the chip | `frequency` | `enable` |
+| `crystalInput` | Pins for a crystal or a clock signal | `min`, `max`; the board gives `frequency` and `bypass` | `enable` |
+| `pll` | input / refDivider * multiplier | `input`, `refDivider`, `multiplier`, `vcoIn`, `vcoOut` | `refDivider`, `multiplier`, `enable` |
+| `divider` | Prescaler or PLL output divider | `input`, `divide` | `divide`, `enable` |
+| `mux` | Picks one input | `inputs` | `select`, `enable` |
+
+The rules:
+
+- A factor's limits are `{ min: max: values: [...] }`, and every node may
+  give `min` and `max` for its output frequency.
+- A PLL's frequency is its VCO's, and each output is a `divider` node. An
+  output that can be turned off has `enable: off` in its setting.
+- The tree holds what the chip can do and the settings what it does. Both
+  are named lists, so each layer changes them by name and key: a board
+  gives its crystal (`clockTree: [crystalInput Hse { frequency: 8000000
+  bypass: on }]`), and a project changes a factor (`clockSettings:
+  [clockSetting MainPll { multiplier: 400 }]`). A setting can't be a record
+  keyed by node name, because record keys must start lowercase.
+
+`evaluateClockTree` (`stridegen/include/stride/stridegen/clocktree.hpp`)
+evaluates every node, not only the core's path:
+
+- **Frequencies are exact fractions.** 400 MHz / 7 is a real clock. Only the
+  core clock must be a whole number of Hz, because `clock` states it.
+- **A node may have no clock:** it is off, a mux selects nothing, or the
+  board fits no crystal. That is not an error unless the core needs that
+  node, and then the error says why (`the core clock Hclk has no clock: Hse
+  has no frequency ...`).
+- **What it rejects:** a setting outside its limits, a frequency outside a
+  node's `min`/`max`, a setting for no node or with a key its kind doesn't
+  take, and a loop.
+
+Trees so far:
+
+- **STM32F4, F7 and G0:** these give the same frequencies as `clocks`. The
+  G0 tree has HSISYS, LSI and LSE, and PLL outputs P and Q that are off.
+- **RP2040 and RP2350:** XOSC, PLL_SYS and PLL_USB with their two post
+  dividers in a row, clk_ref, clk_sys and clk_peri.
+- **ATmega328P and ATmega2560:** the RC oscillators, the crystal, the CKSEL
+  mux and the CLKPR divider.
+
+The RP2 and AVR trees are described only: nothing programs those clocks
+from them yet. The tests are `ClockTree.*` in stridegen and
+`StridecDriverTest.Stm32ClockTreeMatchesClocks` in stridelang. The latter
+compares the tree with `resolveStm32Board` for every stock STM32 board and
+for boards that change both the same way.
+
+`clocks` and `clockLimits` still drive the build, so until step 2 is
+finished a change to the clocks has to be made in both. To finish it:
+
+1. `stm32_board.cpp` takes its frequencies from the tree.
+2. Flash wait states and over-drive become tree data (see "Constraints that
+   aren't a node").
+3. `clocks`, `clockLimits` and `clock` go away. `clock` becomes the
+   `coreClock` node's frequency.
+
+### What other designs need
+
+The node kinds were chosen so that these designs need data, not new C++.
+
+| Design | What it needs | How the tree takes it |
+|---|---|---|
+| AVR | Source chosen by fuses (CKSEL, CKDIV8). CLKPR needs a timed write (CLKPCE, then the value within 4 cycles). | A setting that a fuse writes. An unlock or timed step in the sequence. |
+| STM32F4/F7 | AHB codes that aren't linear (no ÷32). APB timer clocks run at twice the APB clock when its divider isn't 1. | `values` with `encode`. A `multiplier` node whose factor depends on a condition (later). |
+| STM32H7 | Fractional PLL N. An enable on each output. Limits that depend on the voltage scale. Kernel-clock muxes in peripherals. | Fractional factors, limits per power level, peripherals that refer to a mux |
+| RP2040/RP2350 | Two post dividers in a row. Glitchless plus aux muxes. int.frac dividers. | Two dividers. The mux kind decides the switching order in the sequence. Fractional factors. |
+| SAMD21/51 | GCLK generators: any source to any generator, any peripheral to any generator. DFLL48M locks to a reference clock. | Muxes in front of each consumer. A PLL that has a reference clock. |
+| i.MX RT | PFDs that give f × 18 / N. Clock roots made of a mux and a divider. | A factor that is a numerator over the register value |
+| nRF52 | Fixed HFCLK; only the source changes | A mux and fixed nodes |
+| ESP32 | Set through ROM or IDF calls, with presets | A node that a driver call sets |
+| Hosted | Nothing to program | No tree; `clock` is a fact or absent |
 
 ## The model
 
@@ -218,9 +325,10 @@ those constants, so they can't go stale.
 
 1. **(done)** STM32 `clocks` and `clockLimits` records, validation, the
    `stride_board.h` header, and runtime `clock_init()`.
-2. Typed clock-tree schema (`library/1.0/Clock.stride`), a generic evaluator
-   (frequencies from tree plus settings), and the STM32F4/F7 trees. The
-   evaluator must reproduce step 1's numbers exactly; that is the test.
+2. **(started)** Typed clock-tree schema (`library/1.0/ClockTree.stride`), a
+   generic evaluator (frequencies from tree plus settings), and the trees.
+   The evaluator reproduces step 1's numbers exactly, and that is the test.
+   Still to do: the build uses the tree instead of `clocks`.
 3. Register encodings and `clockSequence`, producing the operation list. The
    LLVM backend emits it into `RootDomain_load`, and the runtime's
    `clock_init()` goes away.

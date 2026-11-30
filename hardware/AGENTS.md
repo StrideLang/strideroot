@@ -106,6 +106,15 @@ can buy).
   checks that `clocks` stays within `clockLimits` and that the result equals
   `clock`. Default to the internal oscillator, so the family works on any
   board. See `doc/clocking.md`.
+  - Also describe the clocks as a `clockTree` of nodes, with
+    `clockSettings` and `coreClock` (`library/1.0/ClockTree.stride`).
+    Describe what the chip has, not only the default path: every source a
+    mux can pick, and PLL outputs that are off (`enable: off`).
+  - Name nodes as the reference manual does (`Hsi`, `MainPll`, `Sysclk`,
+    `Pclk1`). Copy the limits from the datasheet, as for `clockLimits`.
+  - On STM32 the tree must give the same frequencies as `clocks` until
+    the build switches to it. The stridelang test
+    `Stm32ClockTreeMatchesClocks` checks that.
 - **No interrupts yet**: don't declare interrupt capabilities until the
   runtime has vectors for them (`doc/hardware_model.md`, "Later").
 
@@ -127,8 +136,11 @@ differs from the family. Name the package in the header comment.
   when a program can't use the pin, and `caution: Gpio::CautionBoardWired`
   with a `cautionNote` ("BOOT button to ground") when it shares the pin with
   what is wired. Either one applies to every label of the chip pin.
-- Give the crystal as `clocks: { hse: <Hz> }`, even when the default clocks
-  don't use it.
+- Give the crystal as a node of the device's tree, even when the default
+  clocks don't use it: `clockTree: [crystalInput Hse { frequency: <Hz> }]`.
+  Add `bypass: on` when it is a clock signal (an ST-LINK's MCO) rather than
+  a crystal. On STM32 also give it as `clocks: { hse: <Hz> }` while the
+  build still reads `clocks`.
 - Say how it is flashed in `flashers`, using the same entry names as the
   device so they merge: `openocd OpenOCD { interface: "interface/stlink.cfg"
   speed: 2000 }`. Leave out `transport` unless the probe needs one; OpenOCD's

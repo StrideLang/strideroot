@@ -311,6 +311,27 @@ type _DeviceType {
 			required: off
 			meta: "What the chip's clocks allow, as { <clock>: { min: max: values: [...] } }, e.g. { apb1: { max: 42000000 } }. The build checks clocks against them."
 		},
+		typeProperty ClockTree {
+			name: "clockTree"
+			allowedTypes: constrainedList { allowed: [_Any] }
+			default: []
+			required: off
+			meta: "The chip's clock tree as named nodes: oscillator, crystalInput, pll, divider, mux (see ClockTree.stride). Merged by name, so a board gives its crystal: crystalInput Hse { frequency: 8000000 }."
+		},
+		typeProperty ClockSettings {
+			name: "clockSettings"
+			allowedTypes: constrainedList { allowed: [_Any] }
+			default: []
+			required: off
+			meta: "How each node of clockTree is set: clockSetting MainPll { refDivider: 16 multiplier: 336 }, clockSetting Sysclk { select: PllP }. Merged by name and key."
+		},
+		typeProperty CoreClock {
+			name: "coreClock"
+			allowedTypes: _Any
+			default: none
+			required: off
+			meta: "The clockTree node the core runs from, e.g. Hclk. Its frequency must equal clock."
+		},
 		typeProperty Peripherals {
 			name: "peripherals"
 			allowedTypes: constrainedList { allowed: [_Any] }
@@ -521,6 +542,20 @@ type _HardwareBoardType {
 			default: none
 			required: off
 			meta: "Board changes to the device's clocks, e.g. its crystal: { hse: 8000000 }"
+		},
+		typeProperty ClockTree {
+			name: "clockTree"
+			allowedTypes: constrainedList { allowed: [_Any] }
+			default: []
+			required: off
+			meta: "Board facts about the device's clock tree, by node name: its crystal, crystalInput Hse { frequency: 8000000 bypass: on }"
+		},
+		typeProperty ClockSettings {
+			name: "clockSettings"
+			allowedTypes: constrainedList { allowed: [_Any] }
+			default: []
+			required: off
+			meta: "Changes to the device's clock settings, by node name: clockSetting PllSource { select: Hse }"
 		},
 		typeProperty Clock {
 			name: "clock"

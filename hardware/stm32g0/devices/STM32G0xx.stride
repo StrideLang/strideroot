@@ -12,6 +12,7 @@
 #
 
 import Gpio
+import ClockTree
 import Peripheral
 import CortexM0Plus
 import Flasher
@@ -54,6 +55,46 @@ device STM32G0xx {
         pllR: { min: 2 max: 8 }
         flashLatency: { stepHz: 24000000 max: 2 }
     }
+
+    # The same clocks as a tree of nodes (doc/clocking.md, library
+    # ClockTree.stride). HSI16 feeds SYSCLK through HSIDIV (HSISYS) and the
+    # PLL directly. Each PLL output has its own enable: R makes SYSCLK, P and
+    # Q stay off. `clocks` and `clockLimits` still drive the build; stridec's
+    # tests check that both give the same frequencies. HSE takes 4 to 48 MHz
+    # (DS13560); LSE is a 32.768 kHz watch crystal.
+    coreClock: Hclk
+    clockTree: [
+        oscillator Hsi16 { frequency: 16000000 },
+        oscillator Lsi { frequency: 32000 },
+        crystalInput Hse { min: 4000000 max: 48000000 },
+        crystalInput Lse { },
+        divider Hsisys { input: Hsi16 divide: { values: [1, 2, 4, 8, 16, 32, 64, 128] } },
+        mux PllSource { inputs: [Hsi16, Hse] },
+        pll MainPll {
+            input: PllSource
+            refDivider: { min: 1 max: 8 }
+            multiplier: { min: 8 max: 86 }
+            vcoIn: { min: 2660000 max: 16000000 }
+            vcoOut: { min: 64000000 max: 344000000 }
+        },
+        divider PllP { input: MainPll divide: { min: 2 max: 32 } },
+        divider PllQ { input: MainPll divide: { min: 2 max: 8 } },
+        divider PllR { input: MainPll divide: { min: 2 max: 8 } max: 64000000 },
+        mux Sysclk { inputs: [Hsisys, Hse, PllR, Lsi, Lse] max: 64000000 },
+        divider Hclk { input: Sysclk divide: { values: [1, 2, 4, 8, 16, 64, 128, 256, 512] } max: 64000000 },
+        divider Pclk { input: Hclk divide: { values: [1, 2, 4, 8, 16] } max: 64000000 }
+    ]
+    clockSettings: [
+        clockSetting Hsisys { divide: 1 },
+        clockSetting PllSource { select: Hsi16 },
+        clockSetting MainPll { refDivider: 1 multiplier: 8 },
+        clockSetting PllP { enable: off },
+        clockSetting PllQ { enable: off },
+        clockSetting PllR { divide: 2 },
+        clockSetting Sysclk { select: PllR },
+        clockSetting Hclk { divide: 1 },
+        clockSetting Pclk { divide: 1 }
+    ]
 
     # stm32.gpio.v2 registers, the same offsets as the F2/F4/F7 (RM0444 7.4):
     # MODER 0x00, OTYPER 0x04, PUPDR 0x0C, IDR 0x10, ODR 0x14, BSRR 0x18 (set

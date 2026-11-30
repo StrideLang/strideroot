@@ -126,6 +126,11 @@ hardwareBoard NucleoG0B1RE {
     # before a project sets clocks: { source: "hse" hseBypass: on pllN: 16 }:
     # with nothing on PF0 the runtime waits for HSE forever. The default
     # clocks run from HSI16 and don't need it.
+    # The same MCO signal as a node of the device's clock tree: a clock
+    # signal, so HSE runs bypassed.
+    clockTree: [
+        crystalInput Hse { frequency: 8000000 bypass: on }
+    ]
     clocks: {
         hse: 8000000
     }

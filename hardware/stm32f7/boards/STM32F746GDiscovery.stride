@@ -71,6 +71,10 @@ hardwareBoard STM32F746GDiscovery {
     ]
     # X2, a 25 MHz crystal. The chip runs from its internal oscillator unless
     # a project sets clocks: { source: "hse" pllM: 25 }.
+    # X2, a 25 MHz crystal, as a node of the device's clock tree.
+    clockTree: [
+        crystalInput Hse { frequency: 25000000 }
+    ]
     clocks: {
         hse: 25000000
     }

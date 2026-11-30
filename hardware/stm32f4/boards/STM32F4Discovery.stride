@@ -117,6 +117,10 @@ hardwareBoard STM32F4Discovery {
     ]
     # X2, an 8 MHz crystal. The chip runs from its internal oscillator unless
     # a project sets clocks: { source: "hse" pllM: 8 }.
+    # X2, an 8 MHz crystal, as a node of the device's clock tree.
+    clockTree: [
+        crystalInput Hse { frequency: 8000000 }
+    ]
     clocks: {
         hse: 8000000
     }

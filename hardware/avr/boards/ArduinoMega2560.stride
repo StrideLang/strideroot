@@ -14,6 +14,10 @@ import Flasher
 
 hardwareBoard ArduinoMega2560 {
     overlays: ATmega2560
+    # A 16 MHz crystal, as a node of the device's clock tree.
+    clockTree: [
+        crystalInput Xtal { frequency: 16000000 }
+    ]
     pins: [
         pin D0 { port: PortE bit: 0 },
         pin D1 { port: PortE bit: 1 },

@@ -11,6 +11,10 @@ import RP2350
 
 hardwareBoard RaspberryPiPico2 {
     overlays: RP2350
+    # A 12 MHz crystal, as a node of the device's clock tree.
+    clockTree: [
+        crystalInput Xosc { frequency: 12000000 }
+    ]
     pins: [
         pin GP0 { port: SIO bit: 0 },
         pin GP1 { port: SIO bit: 1 },

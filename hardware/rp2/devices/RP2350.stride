@@ -3,6 +3,7 @@
 #
 
 import Gpio
+import ClockTree
 import CortexM33
 import QualityPolicy
 import PicoResources
@@ -13,6 +14,51 @@ device RP2350 {
     cpu: "cortex-m33"
     compilerFlags: "-march=armv8-m.main -mcpu=cortex-m33 -mfpu=fpv5-sp-d16 -mfloat-abi=hard"
     clock: 150000000
+    # Clocks (doc/clocking.md, library ClockTree.stride), only described:
+    # the runtime starts them as the SDK does, and these settings say what
+    # it does. XOSC (from the board) / refDivider 1 * multiplier 125 = a
+    # 1500 MHz VCO, / 5 / 2 = 150 MHz for clk_sys; PLL_USB makes 48 MHz
+    # (1200 MHz / 5 / 5). The PLLs' post dividers are two dividers in a row.
+    # Not described yet: the ROSC, the GPIN inputs, the clk_ref and clk_sys
+    # glitchless and aux muxes as two steps, and fractional dividers.
+    coreClock: ClkSys
+    clockTree: [
+        crystalInput Xosc { },
+        pll PllSys {
+            input: Xosc
+            refDivider: { min: 1 max: 63 }
+            multiplier: { min: 16 max: 320 }
+            vcoIn: { min: 5000000 }
+            vcoOut: { min: 750000000 max: 1600000000 }
+        },
+        divider PllSysPostDiv1 { input: PllSys divide: { min: 1 max: 7 } },
+        divider PllSysOut { input: PllSysPostDiv1 divide: { min: 1 max: 7 } },
+        pll PllUsb {
+            input: Xosc
+            refDivider: { min: 1 max: 63 }
+            multiplier: { min: 16 max: 320 }
+            vcoIn: { min: 5000000 }
+            vcoOut: { min: 750000000 max: 1600000000 }
+        },
+        divider PllUsbPostDiv1 { input: PllUsb divide: { min: 1 max: 7 } },
+        divider PllUsbOut { input: PllUsbPostDiv1 divide: { min: 1 max: 7 } },
+        mux ClkRef { inputs: [Xosc] },
+        mux ClkSysSource { inputs: [ClkRef, PllSysOut, PllUsbOut, Xosc] },
+        divider ClkSys { input: ClkSysSource divide: { min: 1 max: 16777215 } max: 150000000 },
+        mux ClkPeri { inputs: [ClkSys, PllSysOut, PllUsbOut, Xosc] }
+    ]
+    clockSettings: [
+        clockSetting ClkRef { select: Xosc },
+        clockSetting PllSys { refDivider: 1 multiplier: 125 },
+        clockSetting PllSysPostDiv1 { divide: 5 },
+        clockSetting PllSysOut { divide: 2 },
+        clockSetting PllUsb { refDivider: 1 multiplier: 100 },
+        clockSetting PllUsbPostDiv1 { divide: 5 },
+        clockSetting PllUsbOut { divide: 5 },
+        clockSetting ClkSysSource { select: PllSysOut },
+        clockSetting ClkSys { divide: 1 },
+        clockSetting ClkPeri { select: ClkSys }
+    ]
     memory: {
         flash: 4194304
         ram: 532480

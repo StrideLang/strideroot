@@ -51,6 +51,11 @@ hardwareBoard NucleoF767ZI {
     # The ST-LINK's 8 MHz MCO output, an external clock signal rather than a
     # crystal. The chip runs from its internal oscillator unless a project
     # sets clocks: { source: "hse" hseBypass: on pllM: 8 }.
+    # The same MCO signal as a node of the device's clock tree: a clock
+    # signal, so HSE runs bypassed.
+    clockTree: [
+        crystalInput Hse { frequency: 8000000 bypass: on }
+    ]
     clocks: {
         hse: 8000000
     }

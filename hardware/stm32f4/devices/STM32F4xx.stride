@@ -8,6 +8,7 @@
 #
 
 import Gpio
+import ClockTree
 import Peripheral
 import CortexM4
 import STM32F4Resources
@@ -53,6 +54,42 @@ device STM32F4xx {
         pllQ: { min: 2 max: 15 }
         flashLatency: { stepHz: 30000000 max: 7 }
     }
+
+    # The same clocks as a tree of nodes (doc/clocking.md, library
+    # ClockTree.stride). The settings make what `clocks` makes: HSI 16 MHz
+    # / refDivider 16 * multiplier 336 = a 336 MHz VCO, / PllP 2 = 168
+    # MHz. `clocks` and `clockLimits` still drive the build; stridec's tests
+    # check that both give the same frequencies. HSE takes a 4 to 26 MHz
+    # crystal (DS8626).
+    coreClock: Hclk
+    clockTree: [
+        oscillator Hsi { frequency: 16000000 },
+        crystalInput Hse { min: 4000000 max: 26000000 },
+        mux PllSource { inputs: [Hsi, Hse] },
+        pll MainPll {
+            input: PllSource
+            refDivider: { min: 2 max: 63 }
+            multiplier: { min: 50 max: 432 }
+            vcoIn: { min: 950000 max: 2100000 }
+            vcoOut: { min: 100000000 max: 432000000 }
+        },
+        divider PllP { input: MainPll divide: { values: [2, 4, 6, 8] } },
+        divider PllQ { input: MainPll divide: { min: 2 max: 15 } },
+        mux Sysclk { inputs: [Hsi, Hse, PllP] max: 168000000 },
+        divider Hclk { input: Sysclk divide: { values: [1, 2, 4, 8, 16, 64, 128, 256, 512] } max: 168000000 },
+        divider Pclk1 { input: Hclk divide: { values: [1, 2, 4, 8, 16] } max: 42000000 },
+        divider Pclk2 { input: Hclk divide: { values: [1, 2, 4, 8, 16] } max: 84000000 }
+    ]
+    clockSettings: [
+        clockSetting PllSource { select: Hsi },
+        clockSetting MainPll { refDivider: 16 multiplier: 336 },
+        clockSetting PllP { divide: 2 },
+        clockSetting PllQ { divide: 7 },
+        clockSetting Sysclk { select: PllP },
+        clockSetting Hclk { divide: 1 },
+        clockSetting Pclk1 { divide: 4 },
+        clockSetting Pclk2 { divide: 2 }
+    ]
 
     # stm32.gpio.v2 registers, as offsets from each port's base (RM0090 8.4,
     # RM0385 6.4): MODER 0x00, OTYPER 0x04, PUPDR 0x0C, IDR 0x10, ODR 0x14,

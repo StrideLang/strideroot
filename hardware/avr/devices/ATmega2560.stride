@@ -9,6 +9,7 @@
 package ATmega2560
 
 import Gpio
+import ClockTree
 import AVR6
 
 device ATmega2560 {
@@ -16,6 +17,23 @@ device ATmega2560 {
     cpu: "atmega2560"
     compilerFlags: "-mmcu=atmega2560"
     clock: 16000000
+    # Clocks (doc/clocking.md, library ClockTree.stride). The CKSEL fuses
+    # pick the source and CLKPR divides it; nothing sets them at run time
+    # yet, so the settings say what Arduino boards' fuses do: the crystal,
+    # divided by 1. The board gives the crystal, so the device alone has no
+    # core clock. The crystal oscillator takes 0.4 to 16 MHz.
+    coreClock: Clkpr
+    clockTree: [
+        oscillator Rc8 { frequency: 8000000 },
+        oscillator Rc128k { frequency: 128000 },
+        crystalInput Xtal { min: 400000 max: 16000000 },
+        mux SystemClock { inputs: [Rc8, Rc128k, Xtal] },
+        divider Clkpr { input: SystemClock divide: { values: [1, 2, 4, 8, 16, 32, 64, 128, 256] } max: 16000000 }
+    ]
+    clockSettings: [
+        clockSetting SystemClock { select: Xtal },
+        clockSetting Clkpr { divide: 1 }
+    ]
     memory: {
         flash: 262144
         ram: 8192

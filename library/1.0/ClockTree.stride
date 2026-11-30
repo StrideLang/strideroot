@@ -1,0 +1,123 @@
+# ClockTree.stride
+#
+# A device's clocks as a tree of named nodes, and the settings that pick a
+# path through it. See doc/clocking.md.
+#
+#   device STM32F4xx {
+#       clockTree: [
+#           oscillator Hsi { frequency: 16000000 },
+#           crystalInput Hse { min: 4000000 max: 26000000 },
+#           mux PllSource { inputs: [Hsi, Hse] },
+#           pll MainPll {
+#               input: PllSource
+#               refDivider: { min: 2 max: 63 }
+#               multiplier: { min: 50 max: 432 }
+#               vcoIn: { min: 950000 max: 2100000 }
+#               vcoOut: { min: 100000000 max: 432000000 }
+#           },
+#           divider PllP { input: MainPll divide: { values: [2, 4, 6, 8] } },
+#           mux Sysclk { inputs: [Hsi, Hse, PllP] max: 168000000 },
+#           divider Hclk { input: Sysclk divide: { values: [1, 2, 4, 8, 16, 64, 128, 256, 512] } }
+#       ]
+#       clockSettings: [
+#           clockSetting PllSource { select: Hsi },
+#           clockSetting MainPll { refDivider: 16 multiplier: 336 },
+#           clockSetting PllP { divide: 2 },
+#           clockSetting Sysclk { select: PllP },
+#           clockSetting Hclk { divide: 1 }
+#       ]
+#       coreClock: Hclk
+#   }
+#
+# The tree says what the chip can do; the settings say what it does. Both are
+# lists of named entries, so each layer changes them by name: a board gives
+# its crystal (clockTree: [crystalInput Hse { frequency: 8000000 }]), a
+# project its PLL factors (clockSettings: [clockSetting MainPll {
+# multiplier: 400 }]).
+#
+# A factor's limits are a record { min: max: values: [...] }: the setting must
+# be within min and max and, when values is given, one of them.
+#
+# Nothing here names a register yet: these nodes give frequencies and limits.
+# Register fields, enables and ready bits come with the clock sequence.
+#
+
+package ClockTree
+
+type _ClockNodeType {
+	typeName: "clockNode"
+	properties: [
+		typeProperty Min { name: "min" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "The lowest frequency the node may run at, in Hz" },
+		typeProperty Max { name: "max" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "The highest frequency the node may run at, in Hz: SYSCLK's 168 MHz, APB1's 42 MHz" }
+	]
+	inherits: [_Base]
+	meta: "A node of a device's clock tree. Its min and max limit its output frequency."
+}
+
+# Sources
+type _OscillatorType {
+	typeName: "oscillator"
+	properties: [
+		typeProperty Frequency { name: "frequency" allowedTypes: _IntLiteral required: on meta: "Its frequency in Hz" }
+	]
+	inherits: [_ClockNodeType]
+	meta: "A clock source inside the chip with a fixed frequency (STM32 HSI, AVR's 8 MHz RC oscillator)"
+}
+
+type _CrystalInputType {
+	typeName: "crystalInput"
+	properties: [
+		typeProperty Frequency { name: "frequency" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "The crystal or clock signal the board puts on the pins, in Hz. A device leaves it out; the board gives it." },
+		typeProperty Bypass { name: "bypass" allowedTypes: _SwitchLiteral default: off required: off meta: "on when the board drives the pin with a clock signal (an ST-LINK's MCO) instead of fitting a crystal" }
+	]
+	inherits: [_ClockNodeType]
+	meta: "Pins a board can put a crystal or a clock signal on (STM32 HSE, RP2040 XOSC). min and max are the frequencies the chip accepts."
+}
+
+# Nodes with one input
+type _PllType {
+	typeName: "pll"
+	properties: [
+		typeProperty Input { name: "input" allowedTypes: _Any required: on meta: "The node that feeds it" },
+		typeProperty RefDivider { name: "refDivider" allowedTypes: _Any default: none required: off meta: "Limits of the divider before the phase detector (STM32 M, RP2040 REFDIV): { min: max: values: }. Without one the input goes straight in." },
+		typeProperty Multiplier { name: "multiplier" allowedTypes: _Any required: on meta: "Limits of the feedback multiplier (STM32 N, RP2040 FBDIV): { min: max: values: }" },
+		typeProperty VcoIn { name: "vcoIn" allowedTypes: _Any default: none required: off meta: "The frequencies the phase detector accepts after refDivider: { min: max: }" },
+		typeProperty VcoOut { name: "vcoOut" allowedTypes: _Any default: none required: off meta: "The VCO's range: { min: max: }. The node's frequency is the VCO's; its outputs are dividers." }
+	]
+	inherits: [_ClockNodeType]
+	meta: "A phase-locked loop: input / refDivider * multiplier. Each output divider is a divider node whose input is the PLL."
+}
+
+type _DividerType {
+	typeName: "divider"
+	properties: [
+		typeProperty Input { name: "input" allowedTypes: _Any required: on meta: "The node that feeds it" },
+		typeProperty Divide { name: "divide" allowedTypes: _Any required: on meta: "What it divides by: { min: max: values: }, e.g. { values: [1, 2, 4, 8, 16] } for an APB prescaler" }
+	]
+	inherits: [_ClockNodeType]
+	meta: "A prescaler or a PLL output divider. A PLL output that can be turned off is a divider with clockSetting { enable: off }."
+}
+
+# Nodes with several inputs
+type _MuxType {
+	typeName: "mux"
+	properties: [
+		typeProperty Inputs { name: "inputs" allowedTypes: constrainedList { allowed: [_Any] } required: on meta: "The nodes it can pick from" }
+	]
+	inherits: [_ClockNodeType]
+	meta: "Picks one of its inputs (STM32 SYSCLK switch, PLL source, AVR CKSEL fuses)"
+}
+
+# What the chip does
+type _ClockSettingType {
+	typeName: "clockSetting"
+	properties: [
+		typeProperty Enable { name: "enable" allowedTypes: _SwitchLiteral default: on required: off meta: "off turns the node off: it and every node it feeds have no clock" },
+		typeProperty Select { name: "select" allowedTypes: _Any default: none required: off meta: "A mux's input, by name" },
+		typeProperty Divide { name: "divide" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "A divider's value" },
+		typeProperty RefDivider { name: "refDivider" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "A PLL's input divider" },
+		typeProperty Multiplier { name: "multiplier" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "A PLL's multiplier" }
+	]
+	inherits: [_Base]
+	meta: "How one node of the clock tree is set, named like the node: clockSetting MainPll { refDivider: 16 multiplier: 336 }. A layer above changes only the keys it gives."
+}
