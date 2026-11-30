@@ -22,67 +22,80 @@ device STM32G0xx {
     cpu: "cortex-m0plus"
     fpu: ""
 
-    # 64 MHz from the internal 16 MHz oscillator: HSI16 / pllM 1 * pllN 8 =
-    # a 128 MHz VCO, / pllR 2 = 64 MHz SYSCLK. The R output feeds SYSCLK on
-    # the G0 (stm32.rcc.g0); P and Q stay off. One APB bus, at 64 MHz. The
-    # regulator stays in range 1, its reset state, which allows 64 MHz.
-    # flashFlags: FLASH_ACR PRFTEN | ICEN. A board with a crystal sets
-    # clocks: { source: "hse" hse: <Hz> pllM: <Hz / 16 MHz or less> }.
+    # Clocks (doc/clocking.md, library ClockTree.stride). By default 64 MHz
+    # from the internal 16 MHz oscillator: HSI16 / refDivider 1 * multiplier
+    # 8 = a 128 MHz VCO, / PllR 2. The R output feeds SYSCLK; P and Q stay
+    # off. One APB bus, at 64 MHz. HSI16 also feeds SYSCLK through HSIDIV
+    # (HSISYS). The regulator stays in range 1, its reset state, which allows
+    # 64 MHz. A board gives its HSE (crystalInput Hse { frequency: }); a
+    # project runs from it with clockSettings: [clockSetting PllSource {
+    # select: Hse }, clockSetting MainPll { multiplier: <128 MHz / HSE> }].
+    # DS13560 (STM32G0B1xB/xC/xE) and RM0444 5.2.4: HSE 4 to 48 MHz, the
+    # PLL's input after M 2.66 to 16 MHz, its VCO 64 to 344 MHz, its R output
+    # at most 64 MHz. Registers: RCC_CR 0x40021000, RCC_CFGR 0x40021008,
+    # RCC_PLLCFGR 0x4002100C (RM0444 5.4). LSI and LSE are started by their
+    # own registers, which the tree doesn't describe yet.
     clock: 64000000
-    clocks: {
-        source: "hsi"
-        hsi: 16000000
-        pll: on
-        pllM: 1
-        pllN: 8
-        pllR: 2
-        ahbDivider: 1
-        apbDivider: 1
-        flashFlags: 0x0300
-    }
-    # DS13560 (STM32G0B1xB/xC/xE) 5.3.7-5.3.8 and RM0444 5.2.4: the PLL's
-    # input after M is 2.66 to 16 MHz, its VCO 64 to 344 MHz, its R output at
-    # most 64 MHz. Flash wait states in range 1 (RM0444 3.3.4): 0 up to
-    # 24 MHz, 1 up to 48 MHz, 2 up to 64 MHz.
-    clockLimits: {
-        sysclk: { max: 64000000 }
-        ahb: { max: 64000000 }
-        apb: { max: 64000000 }
-        vcoIn: { min: 2660000 max: 16000000 }
-        vcoOut: { min: 64000000 max: 344000000 }
-        pllM: { min: 1 max: 8 }
-        pllN: { min: 8 max: 86 }
-        pllR: { min: 2 max: 8 }
-        flashLatency: { stepHz: 24000000 max: 2 }
-    }
-
-    # The same clocks as a tree of nodes (doc/clocking.md, library
-    # ClockTree.stride). HSI16 feeds SYSCLK through HSIDIV (HSISYS) and the
-    # PLL directly. Each PLL output has its own enable: R makes SYSCLK, P and
-    # Q stay off. `clocks` and `clockLimits` still drive the build; stridec's
-    # tests check that both give the same frequencies. HSE takes 4 to 48 MHz
-    # (DS13560); LSE is a 32.768 kHz watch crystal.
     coreClock: Hclk
     clockTree: [
         oscillator Hsi16 { frequency: 16000000 },
         oscillator Lsi { frequency: 32000 },
-        crystalInput Hse { min: 4000000 max: 48000000 },
+        crystalInput Hse {
+            min: 4000000 max: 48000000
+            enableBit: { register: 0x40021000 bit: 16 }
+            readyBit: { register: 0x40021000 bit: 17 }
+            bypassBit: { register: 0x40021000 bit: 18 }
+        },
         crystalInput Lse { },
-        divider Hsisys { input: Hsi16 divide: { values: [1, 2, 4, 8, 16, 32, 64, 128] } },
-        mux PllSource { inputs: [Hsi16, Hse] },
+        divider Hsisys {
+            input: Hsi16
+            divide: clockField { values: [1, 2, 4, 8, 16, 32, 64, 128] encode: [0, 1, 2, 3, 4, 5, 6, 7] register: 0x40021000 shift: 11 width: 3 }
+        },
+        mux PllSource {
+            inputs: [Hsi16, Hse]
+            selectField: clockField { register: 0x4002100C shift: 0 width: 2 encode: [2, 3] }
+        },
         pll MainPll {
             input: PllSource
-            refDivider: { min: 1 max: 8 }
-            multiplier: { min: 8 max: 86 }
+            refDivider: clockField { min: 1 max: 8 offset: 1 register: 0x4002100C shift: 4 width: 3 }
+            multiplier: clockField { min: 8 max: 86 register: 0x4002100C shift: 8 width: 7 }
             vcoIn: { min: 2660000 max: 16000000 }
             vcoOut: { min: 64000000 max: 344000000 }
+            enableBit: { register: 0x40021000 bit: 24 }
+            readyBit: { register: 0x40021000 bit: 25 }
         },
-        divider PllP { input: MainPll divide: { min: 2 max: 32 } },
-        divider PllQ { input: MainPll divide: { min: 2 max: 8 } },
-        divider PllR { input: MainPll divide: { min: 2 max: 8 } max: 64000000 },
-        mux Sysclk { inputs: [Hsisys, Hse, PllR, Lsi, Lse] max: 64000000 },
-        divider Hclk { input: Sysclk divide: { values: [1, 2, 4, 8, 16, 64, 128, 256, 512] } max: 64000000 },
-        divider Pclk { input: Hclk divide: { values: [1, 2, 4, 8, 16] } max: 64000000 }
+        divider PllP {
+            input: MainPll
+            divide: clockField { min: 2 max: 32 offset: 1 register: 0x4002100C shift: 17 width: 5 }
+            enableBit: { register: 0x4002100C bit: 16 }
+        },
+        divider PllQ {
+            input: MainPll
+            divide: clockField { min: 2 max: 8 offset: 1 register: 0x4002100C shift: 25 width: 3 }
+            enableBit: { register: 0x4002100C bit: 24 }
+        },
+        divider PllR {
+            input: MainPll
+            max: 64000000
+            divide: clockField { min: 2 max: 8 offset: 1 register: 0x4002100C shift: 29 width: 3 }
+            enableBit: { register: 0x4002100C bit: 28 }
+        },
+        mux Sysclk {
+            inputs: [Hsisys, Hse, PllR, Lsi, Lse]
+            max: 64000000
+            selectField: clockField { register: 0x40021008 shift: 0 width: 3 encode: [0, 1, 2, 3, 4] }
+            statusField: clockField { register: 0x40021008 shift: 3 width: 3 }
+        },
+        divider Hclk {
+            input: Sysclk
+            max: 64000000
+            divide: clockField { values: [1, 2, 4, 8, 16, 64, 128, 256, 512] encode: [0, 8, 9, 10, 11, 12, 13, 14, 15] register: 0x40021008 shift: 8 width: 4 }
+        },
+        divider Pclk {
+            input: Hclk
+            max: 64000000
+            divide: clockField { values: [1, 2, 4, 8, 16] encode: [0, 4, 5, 6, 7] register: 0x40021008 shift: 12 width: 3 }
+        }
     ]
     clockSettings: [
         clockSetting Hsisys { divide: 1 },
@@ -94,6 +107,22 @@ device STM32G0xx {
         clockSetting Sysclk { select: PllR },
         clockSetting Hclk { divide: 1 },
         clockSetting Pclk { divide: 1 }
+    ]
+    # Flash wait states first (RM0444 3.3.4, range 1: 0 up to 24 MHz, 1 up to
+    # 48 MHz, 2 up to 64 MHz), with prefetch and the instruction cache on
+    # (PRFTEN | ICEN). The write keeps FLASH_ACR's other bits, among them
+    # DBG_SWEN, which keeps the debugger connected.
+    clockSequence: [
+        setWaitStates {
+            clock: Hclk
+            upTo: [24000000, 48000000, 64000000]
+            field: clockField { register: 0x40022000 shift: 0 width: 3 }
+            alsoSet: 0x0300
+        },
+        startClock { node: Hse },
+        configurePll { node: MainPll with: [PllSource, PllP, PllQ, PllR] },
+        setDividers { nodes: [Hsisys, Hclk, Pclk] },
+        selectInput { node: Sysclk }
     ]
 
     # stm32.gpio.v2 registers, the same offsets as the F2/F4/F7 (RM0444 7.4):
@@ -174,37 +203,35 @@ device STM32G0xx {
     # register design, so one driver serves every chip that has it. Clock
     # gates: RCC_APBENR1 0x4002103C, RCC_APBENR2 0x40021040 (RM0444 5.4.15-16).
     peripherals: [
-        # How the runtime makes the clocks (stm32.rcc.g0: HSI16/HSE, a PLL
-        # with P, Q and R outputs, R feeding SYSCLK, AHB and one APB
-        # prescaler), and where it sets the flash wait states. The regulator
-        # needs nothing at 64 MHz.
+        # The blocks the clockSequence writes to: the clock controller, the
+        # flash interface (wait states) and the power controller.
         clockController RCC @ 0x40021000 { ip: "stm32.rcc.g0" },
         flashInterface FLASH @ 0x40022000 { ip: "stm32.flash.g0" },
-        power PWR @ 0x40007000 { ip: "stm32.pwr.g0" bus: "apb" clockGate: { register: 0x4002103C bit: 28 } },
+        power PWR @ 0x40007000 { ip: "stm32.pwr.g0" clock: Pclk clockGate: { register: 0x4002103C bit: 28 } },
         # The USART of the G0/G4/L5/H7: the F7's registers (ISR/RDR/TDR) plus
         # a FIFO and a clock prescaler (PRESC, /1 at reset). A driver for the
         # F7's runs it unchanged with the FIFO off. Each one's kernel clock is
         # PCLK at reset (RCC_CCIPR).
-        uart USART1 @ 0x40013800 { ip: "stm32.usart.v3" bus: "apb" clockGate: { register: 0x40021040 bit: 14 } },
-        uart USART2 @ 0x40004400 { ip: "stm32.usart.v3" bus: "apb" clockGate: { register: 0x4002103C bit: 17 } },
-        uart USART3 @ 0x40004800 { ip: "stm32.usart.v3" bus: "apb" clockGate: { register: 0x4002103C bit: 18 } },
-        uart USART4 @ 0x40004C00 { ip: "stm32.usart.v3" bus: "apb" clockGate: { register: 0x4002103C bit: 19 } },
-        uart USART5 @ 0x40005000 { ip: "stm32.usart.v3" bus: "apb" clockGate: { register: 0x4002103C bit: 8 } },
-        uart USART6 @ 0x40013C00 { ip: "stm32.usart.v3" bus: "apb" clockGate: { register: 0x4002103C bit: 9 } },
+        uart USART1 @ 0x40013800 { ip: "stm32.usart.v3" clock: Pclk clockGate: { register: 0x40021040 bit: 14 } },
+        uart USART2 @ 0x40004400 { ip: "stm32.usart.v3" clock: Pclk clockGate: { register: 0x4002103C bit: 17 } },
+        uart USART3 @ 0x40004800 { ip: "stm32.usart.v3" clock: Pclk clockGate: { register: 0x4002103C bit: 18 } },
+        uart USART4 @ 0x40004C00 { ip: "stm32.usart.v3" clock: Pclk clockGate: { register: 0x4002103C bit: 19 } },
+        uart USART5 @ 0x40005000 { ip: "stm32.usart.v3" clock: Pclk clockGate: { register: 0x4002103C bit: 8 } },
+        uart USART6 @ 0x40013C00 { ip: "stm32.usart.v3" clock: Pclk clockGate: { register: 0x4002103C bit: 9 } },
         # Low-power UARTs: their BRR is 256 * clock / baud, so they are another
         # design.
-        uart LPUART1 @ 0x40008000 { ip: "stm32.lpuart.v1" bus: "apb" clockGate: { register: 0x4002103C bit: 20 } },
-        uart LPUART2 @ 0x40008400 { ip: "stm32.lpuart.v1" bus: "apb" clockGate: { register: 0x4002103C bit: 7 } },
-        spi SPI1 @ 0x40013000 { ip: "stm32.spi.v2" bus: "apb" clockGate: { register: 0x40021040 bit: 12 } alsoAs: ["i2s"] },
-        spi SPI2 @ 0x40003800 { ip: "stm32.spi.v2" bus: "apb" clockGate: { register: 0x4002103C bit: 14 } alsoAs: ["i2s"] },
-        spi SPI3 @ 0x40003C00 { ip: "stm32.spi.v2" bus: "apb" clockGate: { register: 0x4002103C bit: 15 } },
-        i2c I2C1 @ 0x40005400 { ip: "stm32.i2c.v2" bus: "apb" clockGate: { register: 0x4002103C bit: 21 } },
-        i2c I2C2 @ 0x40005800 { ip: "stm32.i2c.v2" bus: "apb" clockGate: { register: 0x4002103C bit: 22 } },
-        i2c I2C3 @ 0x40008800 { ip: "stm32.i2c.v2" bus: "apb" clockGate: { register: 0x4002103C bit: 23 } },
+        uart LPUART1 @ 0x40008000 { ip: "stm32.lpuart.v1" clock: Pclk clockGate: { register: 0x4002103C bit: 20 } },
+        uart LPUART2 @ 0x40008400 { ip: "stm32.lpuart.v1" clock: Pclk clockGate: { register: 0x4002103C bit: 7 } },
+        spi SPI1 @ 0x40013000 { ip: "stm32.spi.v2" clock: Pclk clockGate: { register: 0x40021040 bit: 12 } alsoAs: ["i2s"] },
+        spi SPI2 @ 0x40003800 { ip: "stm32.spi.v2" clock: Pclk clockGate: { register: 0x4002103C bit: 14 } alsoAs: ["i2s"] },
+        spi SPI3 @ 0x40003C00 { ip: "stm32.spi.v2" clock: Pclk clockGate: { register: 0x4002103C bit: 15 } },
+        i2c I2C1 @ 0x40005400 { ip: "stm32.i2c.v2" clock: Pclk clockGate: { register: 0x4002103C bit: 21 } },
+        i2c I2C2 @ 0x40005800 { ip: "stm32.i2c.v2" clock: Pclk clockGate: { register: 0x4002103C bit: 22 } },
+        i2c I2C3 @ 0x40008800 { ip: "stm32.i2c.v2" clock: Pclk clockGate: { register: 0x4002103C bit: 23 } },
         # The G0's ADC (sequencer, oversampler, its own calibration) and its
         # DAC are not the F2/F4/F7 designs.
-        adc ADC1 @ 0x40012400 { ip: "stm32.adc.g0" bus: "apb" clockGate: { register: 0x40021040 bit: 20 } channels: 19 },
-        dac DAC1 @ 0x40007400 { ip: "stm32.dac.g0" bus: "apb" clockGate: { register: 0x4002103C bit: 29 } channels: 2 }
+        adc ADC1 @ 0x40012400 { ip: "stm32.adc.g0" clock: Pclk clockGate: { register: 0x40021040 bit: 20 } channels: 19 },
+        dac DAC1 @ 0x40007400 { ip: "stm32.dac.g0" clock: Pclk clockGate: { register: 0x4002103C bit: 29 } channels: 2 }
     ]
 
     flashers: [

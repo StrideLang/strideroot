@@ -42,10 +42,10 @@ replaced. So each layer states only what is new or different.
 | Layer | Example | Holds |
 |---|---|---|
 | core | `hardware/cortex-m/cores/CortexM4.stride` | triple, pointer width, types, FPU present, codegen |
-| family | `hardware/stm32f4/devices/STM32F4xx.stride` | cpu, fpu, clocks and clockLimits, gpioLayout, ports, peripherals, flashers (OpenOCD's target), resources |
-| chip | `hardware/stm32f4/devices/STM32F407VG.stride` | memory, what differs from the family (fpu, clock, clockLimits), flashers (probe-rs' chip) |
-| board | `hardware/stm32f4/boards/STM32F4Discovery.stride` | pins and their names, console, crystal (clocks.hse), flashers (probe, speed), defaultFlasher, usb ids, image, toolchain |
-| project rig | `examples/PortableBlink/BlinkRigSTM32F4Discovery.stride` | gpioPins: how the project uses the board's pins; clock changes |
+| family | `hardware/stm32f4/devices/STM32F4xx.stride` | cpu, fpu, clock, clockTree, clockSettings, coreClock and clockSequence, gpioLayout, ports, peripherals, flashers (OpenOCD's target), resources |
+| chip | `hardware/stm32f4/devices/STM32F407VG.stride` | memory, what differs from the family (fpu, clock, clockTree limits), flashers (probe-rs' chip) |
+| board | `hardware/stm32f4/boards/STM32F4Discovery.stride` | pins and their names, console, crystal (clockTree: crystalInput Hse { frequency: }), flashers (probe, speed), defaultFlasher, usb ids, image, toolchain |
+| project rig | `examples/PortableBlink/BlinkRigSTM32F4Discovery.stride` | gpioPins: how the project uses the board's pins; clockSettings changes |
 
 A family layer is a `device` that other devices overlay. List it in the
 platform file's imports, but not in `supportedDevices` (it is not a chip you
@@ -67,16 +67,15 @@ can buy).
   vocabulary from `library/1.0/Peripheral.stride` (`uart`, `spi`, `i2c`,
   `i2s`, `sai`, `timer`, `adc`, `dac`, `dma`, `can`, `usb`):
   ```stride
-  uart USART2 @ 0x40004400 { ip: "stm32.usart.v1" bus: "apb1" clockGate: { register: 0x40023840 bit: 17 } }
+  uart USART2 @ 0x40004400 { ip: "stm32.usart.v1" clock: Pclk1 clockGate: { register: 0x40023840 bit: 17 } }
   ```
   - The kind says what the peripheral does.
   - `ip` names its register design, so drivers are written per `ip`. Two
     instances share an `ip` only if one driver runs both unchanged.
   - An STM32 family also lists its `clockController` (RCC), `flashInterface`
-    and `power` controller. The clock controller's `ip` (`stm32.rcc.f4`,
-    `stm32.rcc.g0`) picks how the runtime makes the clocks
-    (`doc/clocking.md`).
-  - `bus` names the clock that feeds it, using a name from the clocks.
+    and `power` controller, the blocks its `clockSequence` writes to.
+  - `clock` names the `clockTree` node that clocks it (`Pclk1`). Baud
+    rates and timer periods are computed from that node's frequency.
   - If an instance can do a second job, list that kind in `alsoAs`
     (for example STM32 `SPI2` with `alsoAs: ["i2s"]`).
 - **Analog pins**: give each pin's ADC input and DAC output in the device's
@@ -101,20 +100,27 @@ can buy).
   module's PSRAM pins, is a device over the chip: give its entries the
   chip's names so they merge (`pinFeatures GPIO16 { port: GPIO bit: 16
   reservedBy: "Psram" }`).
-- **Clocks**: `clock` is the core clock the runtime sets up, `clocks` says how
-  it is made, and `clockLimits` says what the silicon allows. `stride build`
-  checks that `clocks` stays within `clockLimits` and that the result equals
-  `clock`. Default to the internal oscillator, so the family works on any
-  board. See `doc/clocking.md`.
-  - Also describe the clocks as a `clockTree` of nodes, with
-    `clockSettings` and `coreClock` (`library/1.0/ClockTree.stride`).
-    Describe what the chip has, not only the default path: every source a
+- **Clocks**: describe them as a `clockTree` of nodes with `clockSettings`,
+  name the core's node in `coreClock`, and give the order they start in as
+  a `clockSequence` (`library/1.0/ClockTree.stride`, `doc/clocking.md`).
+  `clock` is the core clock in Hz, and the build checks that the tree makes
+  it.
+  - Describe what the chip has, not only the default path: every source a
     mux can pick, and PLL outputs that are off (`enable: off`).
+  - Default to the internal oscillator, so the family works on any board.
   - Name nodes as the reference manual does (`Hsi`, `MainPll`, `Sysclk`,
-    `Pclk1`). Copy the limits from the datasheet, as for `clockLimits`.
-  - On STM32 the tree must give the same frequencies as `clocks` until
-    the build switches to it. The stridelang test
-    `Stm32ClockTreeMatchesClocks` checks that.
+    `Pclk1`).
+  - Copy the limits from the datasheet, and the register fields from the
+    reference manual (or the SVD). Give each factor's codes with `encode`
+    or `offset`.
+  - Write the sequence in the order the reference manual gives:
+    - the regulator before the PLL;
+    - the PLL's factors only while it is off;
+    - the wait states before the clock goes up;
+    - the switch last.
+
+    A step for a node that isn't used does nothing, so list `startClock`
+    for every crystal input.
 - **No interrupts yet**: don't declare interrupt capabilities until the
   runtime has vectors for them (`doc/hardware_model.md`, "Later").
 
@@ -139,8 +145,7 @@ differs from the family. Name the package in the header comment.
 - Give the crystal as a node of the device's tree, even when the default
   clocks don't use it: `clockTree: [crystalInput Hse { frequency: <Hz> }]`.
   Add `bypass: on` when it is a clock signal (an ST-LINK's MCO) rather than
-  a crystal. On STM32 also give it as `clocks: { hse: <Hz> }` while the
-  build still reads `clocks`.
+  a crystal.
 - Say how it is flashed in `flashers`, using the same entry names as the
   device so they merge: `openocd OpenOCD { interface: "interface/stlink.cfg"
   speed: 2000 }`. Leave out `transport` unless the probe needs one; OpenOCD's
@@ -180,7 +185,10 @@ the overrides file.
 1. `HardwareResolver` resolves the board, and the values you added come out
    right. Add a test to `stridegen/tests/hardwareresolver_tests.cpp`.
 2. For an STM32 board, `resolveStm32Board` accepts it and the clocks are the
-   ones you expect. Add a test to `stridelang/tests/cli_test.cpp`.
+   ones you expect. Add a test to `stridelang/tests/cli_test.cpp`. For a new
+   family, check its `clockSequence`'s operations write for write against
+   the reference manual's procedure, as `ClockTree.Stm32SequencesMatchTheOldRuntime`
+   does (`stridegen/tests/clocktree_tests.cpp`).
 3. `stride build examples/PortableBlink/PortableBlink.stride -D Board::<Board>`
    links. Then check the ELF with `arm-none-eabi-readelf -A` (CPU and FPU),
    look at the vector table (`objdump -s -j .isr_vector`: the initial stack

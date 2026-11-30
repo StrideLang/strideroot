@@ -12,7 +12,7 @@
 # Labels: the chip's pin names, the Arduino header (D0-D15, A0-A5) and the
 # board's parts. The Arduino map is the one MB1360 shares with NUCLEO-G071RB
 # and NUCLEO-G070RB (UM2324, Zephyr's nucleo_g0 boards). Not yet checked on
-# hardware: B1's level and the HSE solder bridges (see clocks).
+# hardware: B1's level and the HSE solder bridges (see clockTree).
 #
 
 package NucleoG0B1RE
@@ -122,18 +122,14 @@ hardwareBoard NucleoG0B1RE {
         pin VCP_RX { port: GPIOA bit: 3 }
     ]
     # The ST-LINK's 8 MHz MCO output can feed PF0 (OSC_IN) through a solder
-    # bridge; no HSE crystal is fitted. Check UM2324's solder bridge table
-    # before a project sets clocks: { source: "hse" hseBypass: on pllN: 16 }:
+    # bridge; no HSE crystal is fitted, so HSE runs bypassed. Check UM2324's
+    # solder bridge table before a project sets clockSettings: [clockSetting
+    # PllSource { select: Hse }, clockSetting MainPll { multiplier: 16 }]:
     # with nothing on PF0 the runtime waits for HSE forever. The default
-    # clocks run from HSI16 and don't need it.
-    # The same MCO signal as a node of the device's clock tree: a clock
-    # signal, so HSE runs bypassed.
+    # clocks run from HSI16 and never start HSE.
     clockTree: [
         crystalInput Hse { frequency: 8000000 bypass: on }
     ]
-    clocks: {
-        hse: 8000000
-    }
     # USART2 on PA2/PA3 (alternate function 1), the ST-LINK's USB serial port.
     console: {
         peripheral: USART2

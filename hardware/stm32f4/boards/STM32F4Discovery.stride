@@ -116,14 +116,11 @@ hardwareBoard STM32F4Discovery {
         pin VCP_RX     { port: GPIOA bit: 3 }
     ]
     # X2, an 8 MHz crystal. The chip runs from its internal oscillator unless
-    # a project sets clocks: { source: "hse" pllM: 8 }.
-    # X2, an 8 MHz crystal, as a node of the device's clock tree.
+    # a project sets clockSettings: [clockSetting PllSource { select: Hse },
+    # clockSetting MainPll { refDivider: 8 }].
     clockTree: [
         crystalInput Hse { frequency: 8000000 }
     ]
-    clocks: {
-        hse: 8000000
-    }
     # USART2 on PA2/PA3 (alternate function 7). Only the STM32F407G-DISC1
     # (MB997D) routes it to the ST-LINK's USB serial port; on older MB997B/C
     # boards connect a USB-serial adapter to PA2 (TX), PA3 (RX) and GND.

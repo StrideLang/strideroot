@@ -43,9 +43,9 @@ Until then, keep the duplication small and identical.
 import Peripheral
 
 peripherals: [
-    uart USART2 @ 0x40004400 { ip: "stm32.usart.v1" bus: "apb1" clockGate: { register: 0x40023840 bit: 17 } },
-    spi SPI2 @ 0x40003800 { ip: "stm32.spi.v1" bus: "apb1" clockGate: { register: 0x40023840 bit: 14 } alsoAs: ["i2s"] },
-    i2c I2C1 @ 0x40005400 { ip: "stm32.i2c.v1" bus: "apb1" clockGate: { register: 0x40023840 bit: 21 } }
+    uart USART2 @ 0x40004400 { ip: "stm32.usart.v1" clock: Pclk1 clockGate: { register: 0x40023840 bit: 17 } },
+    spi SPI2 @ 0x40003800 { ip: "stm32.spi.v1" clock: Pclk1 clockGate: { register: 0x40023840 bit: 14 } alsoAs: ["i2s"] },
+    i2c I2C1 @ 0x40005400 { ip: "stm32.i2c.v1" clock: Pclk1 clockGate: { register: 0x40023840 bit: 21 } }
 ]
 ```
 
@@ -64,7 +64,7 @@ peripherals: [
   `rp.pl011.v1`. Drivers, register layouts and code generators are keyed by
   `ip`, never by chip. A new chip that reuses known designs needs only data.
 - **One base type, small kinds.** `_PeripheralType` holds what every
-  instance has: `ip`, `bus` (its clock domain), `clockGate` (the bit that turns on its clock),
+  instance has: `ip`, `clock` (the clock-tree node that clocks it), `clockGate` (the bit that turns on its clock),
   `reset` and `alsoAs`. A kind adds only what code generation needs to
   choose or check something: `timer { width channels }`,
   `adc { bits channels }`, `dma { channels }`. Register-level detail belongs
@@ -155,7 +155,7 @@ clock controller with per-core roots. Model it as follows:
           region Sram @ 0x20000000 { size: 5242880  views: { Dsp: 0x00200000 } }
       ]
       peripherals: [
-          uart Flexcomm0 @ 0x40106000 { ip: "nxp.flexcomm.usart.v1" bus: "fc0" reach: [Main] },
+          uart Flexcomm0 @ 0x40106000 { ip: "nxp.flexcomm.usart.v1" clock: Fc0Clock reach: [Main] },
           mailbox Mu @ 0x40110000 { ip: "nxp.mu.v1" reach: [Main, Dsp] }
       ]
   }

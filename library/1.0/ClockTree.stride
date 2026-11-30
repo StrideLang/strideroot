@@ -1,54 +1,92 @@
 # ClockTree.stride
 #
-# A device's clocks as a tree of named nodes, and the settings that pick a
-# path through it. See doc/clocking.md.
+# A device's clocks as a tree of named nodes, the settings that pick a path
+# through it, and the sequence that starts them. See doc/clocking.md.
 #
 #   device STM32F4xx {
 #       clockTree: [
 #           oscillator Hsi { frequency: 16000000 },
-#           crystalInput Hse { min: 4000000 max: 26000000 },
-#           mux PllSource { inputs: [Hsi, Hse] },
+#           crystalInput Hse {
+#               min: 4000000 max: 26000000
+#               enableBit: { register: 0x40023800 bit: 16 }
+#               readyBit: { register: 0x40023800 bit: 17 }
+#               bypassBit: { register: 0x40023800 bit: 18 }
+#           },
+#           mux PllSource {
+#               inputs: [Hsi, Hse]
+#               selectField: clockField { register: 0x40023804 shift: 22 width: 1 encode: [0, 1] }
+#           },
 #           pll MainPll {
 #               input: PllSource
-#               refDivider: { min: 2 max: 63 }
-#               multiplier: { min: 50 max: 432 }
+#               refDivider: clockField { min: 2 max: 63 register: 0x40023804 shift: 0 width: 6 }
+#               multiplier: clockField { min: 50 max: 432 register: 0x40023804 shift: 6 width: 9 }
 #               vcoIn: { min: 950000 max: 2100000 }
 #               vcoOut: { min: 100000000 max: 432000000 }
+#               enableBit: { register: 0x40023800 bit: 24 }
+#               readyBit: { register: 0x40023800 bit: 25 }
 #           },
-#           divider PllP { input: MainPll divide: { values: [2, 4, 6, 8] } },
-#           mux Sysclk { inputs: [Hsi, Hse, PllP] max: 168000000 },
-#           divider Hclk { input: Sysclk divide: { values: [1, 2, 4, 8, 16, 64, 128, 256, 512] } }
+#           divider PllP {
+#               input: MainPll
+#               divide: clockField { values: [2, 4, 6, 8] encode: [0, 1, 2, 3] register: 0x40023804 shift: 16 width: 2 }
+#           },
+#           ...
 #       ]
 #       clockSettings: [
 #           clockSetting PllSource { select: Hsi },
 #           clockSetting MainPll { refDivider: 16 multiplier: 336 },
-#           clockSetting PllP { divide: 2 },
-#           clockSetting Sysclk { select: PllP },
-#           clockSetting Hclk { divide: 1 }
+#           ...
 #       ]
 #       coreClock: Hclk
+#       clockSequence: [
+#           startClock { node: Hse },
+#           configurePll { node: MainPll with: [PllSource, PllP, PllQ] },
+#           setWaitStates { clock: Hclk upTo: [30000000, 60000000, ...] field: clockField { register: 0x40023C00 shift: 0 width: 4 } },
+#           setDividers { nodes: [Hclk, Pclk1, Pclk2] },
+#           selectInput { node: Sysclk }
+#       ]
 #   }
 #
-# The tree says what the chip can do; the settings say what it does. Both are
-# lists of named entries, so each layer changes them by name: a board gives
-# its crystal (clockTree: [crystalInput Hse { frequency: 8000000 }]), a
-# project its PLL factors (clockSettings: [clockSetting MainPll {
-# multiplier: 400 }]).
+# The tree says what the chip can do and where each setting goes in its
+# registers; the settings say what it does; the sequence says in which order
+# the registers are written. The tree and the settings are lists of named
+# entries, so each layer changes them by name: a board gives its crystal
+# (clockTree: [crystalInput Hse { frequency: 8000000 }]), a project its PLL
+# factors (clockSettings: [clockSetting MainPll { multiplier: 400 }]).
 #
-# A factor's limits are a record { min: max: values: [...] }: the setting must
-# be within min and max and, when values is given, one of them.
+# A setting's code: encode[i] for values[i] when encode is given, else the
+# value minus offset. Register addresses are absolute, as in clockGate.
+# A bit is { register: bit: }.
 #
-# Nothing here names a register yet: these nodes give frequencies and limits.
-# Register fields, enables and ready bits come with the clock sequence.
+# The build checks that every code fits its field, that encode lists match
+# values (or a mux's inputs), and that no two fields that are written share
+# a bit.
 #
 
 package ClockTree
+
+type _ClockFieldType {
+	typeName: "clockField"
+	properties: [
+		typeProperty Min { name: "min" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "The smallest value" },
+		typeProperty Max { name: "max" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "The largest value" },
+		typeProperty Values { name: "values" allowedTypes: constrainedList { allowed: [_IntLiteral] } default: [] required: off meta: "The only values allowed, e.g. [1, 2, 4, 8, 16]" },
+		typeProperty Register { name: "register" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "Address of the register the code is written to" },
+		typeProperty Shift { name: "shift" allowedTypes: _IntLiteral default: 0 required: off meta: "Lowest bit of the field" },
+		typeProperty Width { name: "width" allowedTypes: _IntLiteral default: 0 required: off meta: "Bits in the field" },
+		typeProperty Offset { name: "offset" allowedTypes: _IntLiteral default: 0 required: off meta: "Code = value - offset when there is no encode: 1 when the register holds M - 1" },
+		typeProperty Encode { name: "encode" allowedTypes: constrainedList { allowed: [_IntLiteral] } default: [] required: off meta: "Codes, parallel to values (or to a mux's inputs): [0, 4, 5, 6, 7] for an APB prescaler of 1, 2, 4, 8, 16" }
+	]
+	inherits: [_Base]
+	meta: "The limits of a setting and the register field its code goes to"
+}
 
 type _ClockNodeType {
 	typeName: "clockNode"
 	properties: [
 		typeProperty Min { name: "min" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "The lowest frequency the node may run at, in Hz" },
-		typeProperty Max { name: "max" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "The highest frequency the node may run at, in Hz: SYSCLK's 168 MHz, APB1's 42 MHz" }
+		typeProperty Max { name: "max" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "The highest frequency the node may run at, in Hz: SYSCLK's 168 MHz, APB1's 42 MHz" },
+		typeProperty EnableBit { name: "enableBit" allowedTypes: _Any default: none required: off meta: "The bit that turns it on: { register: bit: } (STM32 RCC_CR HSEON, PLLON; RCC_PLLCFGR PLLREN for a PLL output)" },
+		typeProperty ReadyBit { name: "readyBit" allowedTypes: _Any default: none required: off meta: "The bit that reads 1 once it runs: { register: bit: } (HSERDY, PLLRDY)" }
 	]
 	inherits: [_Base]
 	meta: "A node of a device's clock tree. Its min and max limit its output frequency."
@@ -68,7 +106,8 @@ type _CrystalInputType {
 	typeName: "crystalInput"
 	properties: [
 		typeProperty Frequency { name: "frequency" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "The crystal or clock signal the board puts on the pins, in Hz. A device leaves it out; the board gives it." },
-		typeProperty Bypass { name: "bypass" allowedTypes: _SwitchLiteral default: off required: off meta: "on when the board drives the pin with a clock signal (an ST-LINK's MCO) instead of fitting a crystal" }
+		typeProperty Bypass { name: "bypass" allowedTypes: _SwitchLiteral default: off required: off meta: "on when the board drives the pin with a clock signal (an ST-LINK's MCO) instead of fitting a crystal" },
+		typeProperty BypassBit { name: "bypassBit" allowedTypes: _Any default: none required: off meta: "The bit that takes a clock signal instead of a crystal: { register: bit: } (STM32 HSEBYP)" }
 	]
 	inherits: [_ClockNodeType]
 	meta: "Pins a board can put a crystal or a clock signal on (STM32 HSE, RP2040 XOSC). min and max are the frequencies the chip accepts."
@@ -79,8 +118,8 @@ type _PllType {
 	typeName: "pll"
 	properties: [
 		typeProperty Input { name: "input" allowedTypes: _Any required: on meta: "The node that feeds it" },
-		typeProperty RefDivider { name: "refDivider" allowedTypes: _Any default: none required: off meta: "Limits of the divider before the phase detector (STM32 M, RP2040 REFDIV): { min: max: values: }. Without one the input goes straight in." },
-		typeProperty Multiplier { name: "multiplier" allowedTypes: _Any required: on meta: "Limits of the feedback multiplier (STM32 N, RP2040 FBDIV): { min: max: values: }" },
+		typeProperty RefDivider { name: "refDivider" allowedTypes: _Any default: none required: off meta: "The divider before the phase detector (STM32 M, RP2040 REFDIV), a clockField. Without one the input goes straight in." },
+		typeProperty Multiplier { name: "multiplier" allowedTypes: _Any required: on meta: "The feedback multiplier (STM32 N, RP2040 FBDIV), a clockField" },
 		typeProperty VcoIn { name: "vcoIn" allowedTypes: _Any default: none required: off meta: "The frequencies the phase detector accepts after refDivider: { min: max: }" },
 		typeProperty VcoOut { name: "vcoOut" allowedTypes: _Any default: none required: off meta: "The VCO's range: { min: max: }. The node's frequency is the VCO's; its outputs are dividers." }
 	]
@@ -92,17 +131,19 @@ type _DividerType {
 	typeName: "divider"
 	properties: [
 		typeProperty Input { name: "input" allowedTypes: _Any required: on meta: "The node that feeds it" },
-		typeProperty Divide { name: "divide" allowedTypes: _Any required: on meta: "What it divides by: { min: max: values: }, e.g. { values: [1, 2, 4, 8, 16] } for an APB prescaler" }
+		typeProperty Divide { name: "divide" allowedTypes: _Any required: on meta: "What it divides by, a clockField: clockField { values: [1, 2, 4, 8, 16] encode: [0, 4, 5, 6, 7] register: shift: width: } for an APB prescaler" }
 	]
 	inherits: [_ClockNodeType]
-	meta: "A prescaler or a PLL output divider. A PLL output that can be turned off is a divider with clockSetting { enable: off }."
+	meta: "A prescaler or a PLL output divider. A PLL output that can be turned off has an enableBit, and clockSetting { enable: off } turns it off."
 }
 
 # Nodes with several inputs
 type _MuxType {
 	typeName: "mux"
 	properties: [
-		typeProperty Inputs { name: "inputs" allowedTypes: constrainedList { allowed: [_Any] } required: on meta: "The nodes it can pick from" }
+		typeProperty Inputs { name: "inputs" allowedTypes: constrainedList { allowed: [_Any] } required: on meta: "The nodes it can pick from" },
+		typeProperty SelectField { name: "selectField" allowedTypes: _Any default: none required: off meta: "Where the choice is written, a clockField whose encode is parallel to inputs" },
+		typeProperty StatusField { name: "statusField" allowedTypes: _Any default: none required: off meta: "Where the choice reads back once the switch is done (STM32 SWS), a clockField with the same codes" }
 	]
 	inherits: [_ClockNodeType]
 	meta: "Picks one of its inputs (STM32 SYSCLK switch, PLL source, AVR CKSEL fuses)"
@@ -120,4 +161,106 @@ type _ClockSettingType {
 	]
 	inherits: [_Base]
 	meta: "How one node of the clock tree is set, named like the node: clockSetting MainPll { refDivider: 16 multiplier: 336 }. A layer above changes only the keys it gives."
+}
+
+# How the clocks are started: the steps of a device's clockSequence, in
+# order. Each is a typed record without a name. A step for a node that is
+# not used (no path from coreClock, or from a node setDividers or
+# selectInput names) does nothing, so an unused crystal is never waited for.
+type _ClockStepType {
+	typeName: "clockStep"
+	properties: []
+	inherits: [_Base]
+	meta: "One step of a device's clockSequence"
+}
+
+type _StartClockType {
+	typeName: "startClock"
+	properties: [
+		typeProperty Node { name: "node" allowedTypes: _Any required: on meta: "An oscillator or crystalInput: sets bypassBit when the board bypasses it, then enableBit, and waits for readyBit" }
+	]
+	inherits: [_ClockStepType]
+	meta: "Starts a source when it is used"
+}
+
+type _ConfigurePllType {
+	typeName: "configurePll"
+	properties: [
+		typeProperty Node { name: "node" allowedTypes: _Any required: on meta: "The PLL" },
+		typeProperty With { name: "with" allowedTypes: constrainedList { allowed: [_Any] } default: [] required: off meta: "Nodes whose fields may only change while the PLL is off: its input mux, its output dividers (whose enableBit is set, or cleared when they are off)" }
+	]
+	inherits: [_ClockStepType]
+	meta: "When the PLL is used: turns it off and waits, writes its factors and the fields of its with nodes, turns it on and waits for readyBit"
+}
+
+type _SetDividersType {
+	typeName: "setDividers"
+	properties: [
+		typeProperty Nodes { name: "nodes" allowedTypes: constrainedList { allowed: [_Any] } required: on meta: "Dividers, written in one read-modify-write per register" }
+	]
+	inherits: [_ClockStepType]
+	meta: "Writes the dividers' codes"
+}
+
+type _SelectInputType {
+	typeName: "selectInput"
+	properties: [
+		typeProperty Node { name: "node" allowedTypes: _Any required: on meta: "A mux with a selectField" }
+	]
+	inherits: [_ClockStepType]
+	meta: "Writes a mux's choice, then waits for its statusField to read it back"
+}
+
+type _SetWaitStatesType {
+	typeName: "setWaitStates"
+	properties: [
+		typeProperty Clock { name: "clock" allowedTypes: _Any required: on meta: "The node the memory runs from (HCLK)" },
+		typeProperty UpTo { name: "upTo" allowedTypes: constrainedList { allowed: [_IntLiteral] } required: on meta: "The highest frequency for 0, 1, 2, ... wait states, from the datasheet's table for the board's supply voltage" },
+		typeProperty Field { name: "field" allowedTypes: _Any required: on meta: "Where the number of wait states goes, a clockField (FLASH_ACR LATENCY)" },
+		typeProperty AlsoSet { name: "alsoSet" allowedTypes: _IntLiteral default: 0 required: off meta: "Bits set in the same register: prefetch, caches, ART accelerator" }
+	]
+	inherits: [_ClockStepType]
+	meta: "Writes the flash wait states the clock needs and waits until they read back. Put it before the step that raises the clock."
+}
+
+type _EnableClockGateType {
+	typeName: "enableClockGate"
+	properties: [
+		typeProperty Peripheral { name: "peripheral" allowedTypes: _Any required: on meta: "A peripheral of the device with a clockGate (STM32 PWR, before the voltage scale is written)" }
+	]
+	inherits: [_ClockStepType]
+	meta: "Turns on a peripheral's clock and waits until the bit reads back"
+}
+
+type _WriteRegisterType {
+	typeName: "writeRegister"
+	properties: [
+		typeProperty Register { name: "register" allowedTypes: _IntLiteral required: on meta: "Its address" },
+		typeProperty Mask { name: "mask" allowedTypes: _IntLiteral required: on meta: "The bits it changes" },
+		typeProperty Value { name: "value" allowedTypes: _IntLiteral required: on meta: "Their new value" }
+	]
+	inherits: [_ClockStepType]
+	meta: "A read-modify-write the tree has no node for yet, such as the regulator's voltage scale"
+}
+
+type _WaitRegisterType {
+	typeName: "waitRegister"
+	properties: [
+		typeProperty Register { name: "register" allowedTypes: _IntLiteral required: on meta: "Its address" },
+		typeProperty Mask { name: "mask" allowedTypes: _IntLiteral required: on meta: "The bits it reads" },
+		typeProperty Value { name: "value" allowedTypes: _IntLiteral required: on meta: "What they must read" }
+	]
+	inherits: [_ClockStepType]
+	meta: "Waits until register & mask == value"
+}
+
+type _WhenFasterType {
+	typeName: "whenFaster"
+	properties: [
+		typeProperty Clock { name: "clock" allowedTypes: _Any required: on meta: "A node of the tree" },
+		typeProperty Above { name: "above" allowedTypes: _IntLiteral required: on meta: "In Hz" },
+		typeProperty Steps { name: "steps" allowedTypes: constrainedList { allowed: [_Any] } required: on meta: "The steps taken when the clock runs faster than above" }
+	]
+	inherits: [_ClockStepType]
+	meta: "Steps only some speeds need, such as STM32F7 over-drive above 180 MHz"
 }

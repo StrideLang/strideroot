@@ -295,21 +295,7 @@ type _DeviceType {
 			allowedTypes: _IntLiteral
 			default: 0
 			required: off
-			meta: "Core clock in Hz, the one the runtime sets up. When the device has clocks, the build checks they make this clock."
-		},
-		typeProperty Clocks {
-			name: "clocks"
-			allowedTypes: _Any
-			default: none
-			required: off
-			meta: "How the runtime makes the clocks, e.g. { source: 'hsi' pll: on pllM: 16 ... apb1Divider: 4 }. Merged key by key with the layers below, so a board can set its crystal (hse:). See doc/clocking.md."
-		},
-		typeProperty ClockLimits {
-			name: "clockLimits"
-			allowedTypes: _Any
-			default: none
-			required: off
-			meta: "What the chip's clocks allow, as { <clock>: { min: max: values: [...] } }, e.g. { apb1: { max: 42000000 } }. The build checks clocks against them."
+			meta: "Core clock in Hz, the one the runtime sets up. When the device has a clockTree, the build checks that its coreClock makes this clock."
 		},
 		typeProperty ClockTree {
 			name: "clockTree"
@@ -331,6 +317,13 @@ type _DeviceType {
 			default: none
 			required: off
 			meta: "The clockTree node the core runs from, e.g. Hclk. Its frequency must equal clock."
+		},
+		typeProperty ClockSequence {
+			name: "clockSequence"
+			allowedTypes: constrainedList { allowed: [_Any] }
+			default: []
+			required: off
+			meta: "How the runtime starts the clocks, in order: startClock, configurePll, setWaitStates, setDividers, selectInput, ... (see ClockTree.stride). stride build turns it into register writes and waits."
 		},
 		typeProperty Peripherals {
 			name: "peripherals"
@@ -536,13 +529,6 @@ type _HardwareBoardType {
 			required: off
 			meta: "Board changes to device memory, e.g. { bootloader: 512 }"
 		},
-		typeProperty Clocks {
-			name: "clocks"
-			allowedTypes: _Any
-			default: none
-			required: off
-			meta: "Board changes to the device's clocks, e.g. its crystal: { hse: 8000000 }"
-		},
 		typeProperty ClockTree {
 			name: "clockTree"
 			allowedTypes: constrainedList { allowed: [_Any] }
@@ -562,7 +548,7 @@ type _HardwareBoardType {
 			allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] }
 			default: none
 			required: off
-			meta: "The core clock in Hz when the board's clocks change it"
+			meta: "The core clock in Hz when the board's clockSettings change it"
 		},
 		typeProperty Console {
 			name: "console"

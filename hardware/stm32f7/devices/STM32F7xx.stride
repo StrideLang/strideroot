@@ -19,66 +19,67 @@ device STM32F7xx {
     # Single precision on F74x/F75x; F76x/F77x chips set fpv5-d16.
     fpu: "fpv5-sp-d16"
 
-    # 216 MHz from the internal 16 MHz oscillator: 16 MHz / pllM 16 * pllN 432
-    # / pllP 2. APB1 runs at 54 MHz, APB2 at 108 MHz, the PLL's Q output at
-    # 48 MHz. Above 180 MHz the regulator needs over-drive, which the build
-    # turns on from clockLimits.overDrive. A board with a crystal sets
-    # clocks: { source: "hse" hse: <Hz> pllM: <Hz / 1 MHz> }.
-    # flashFlags: FLASH_ACR PRFTEN | ARTEN. voltageScale: PWR_CR1 VOS scale 1.
+    # Clocks (doc/clocking.md, library ClockTree.stride). By default 216 MHz
+    # from the internal 16 MHz oscillator: HSI / refDivider 16 * multiplier
+    # 432 = a 432 MHz VCO, / PllP 2. APB1 runs at 54 MHz, APB2 at 108
+    # MHz, the PLL's Q output at 48 MHz. A board gives its crystal
+    # (crystalInput Hse { frequency: }); a project runs from it with
+    # clockSettings: [clockSetting PllSource { select: Hse }, clockSetting
+    # MainPll { refDivider: <crystal / 1 MHz> }]. HSE takes a 4 to 26 MHz
+    # crystal (DS10916). Registers: RCC_CR 0x40023800, RCC_PLLCFGR 0x40023804,
+    # RCC_CFGR 0x40023808 (RM0385 5.3).
     clock: 216000000
-    clocks: {
-        source: "hsi"
-        hsi: 16000000
-        pll: on
-        pllM: 16
-        pllN: 432
-        pllP: 2
-        pllQ: 9
-        ahbDivider: 1
-        apb1Divider: 4
-        apb2Divider: 2
-        flashFlags: 0x0300
-        voltageScale: 0xC000
-    }
-    clockLimits: {
-        sysclk: { max: 216000000 }
-        ahb: { max: 216000000 }
-        apb1: { max: 54000000 }
-        apb2: { max: 108000000 }
-        vcoIn: { min: 950000 max: 2100000 }
-        vcoOut: { min: 100000000 max: 432000000 }
-        pllM: { min: 2 max: 63 }
-        pllN: { min: 50 max: 432 }
-        pllP: { values: [2, 4, 6, 8] }
-        pllQ: { min: 2 max: 15 }
-        flashLatency: { stepHz: 30000000 max: 15 }
-        overDrive: { above: 180000000 }
-    }
-
-    # The same clocks as a tree of nodes (doc/clocking.md, library
-    # ClockTree.stride). The settings make what `clocks` makes: HSI 16 MHz
-    # / refDivider 16 * multiplier 432 = a 432 MHz VCO, / PllP 2 = 216
-    # MHz. `clocks` and `clockLimits` still drive the build; stridec's tests
-    # check that both give the same frequencies. HSE takes a 4 to 26 MHz
-    # crystal (DS10916).
     coreClock: Hclk
     clockTree: [
         oscillator Hsi { frequency: 16000000 },
-        crystalInput Hse { min: 4000000 max: 26000000 },
-        mux PllSource { inputs: [Hsi, Hse] },
+        crystalInput Hse {
+            min: 4000000 max: 26000000
+            enableBit: { register: 0x40023800 bit: 16 }
+            readyBit: { register: 0x40023800 bit: 17 }
+            bypassBit: { register: 0x40023800 bit: 18 }
+        },
+        mux PllSource {
+            inputs: [Hsi, Hse]
+            selectField: clockField { register: 0x40023804 shift: 22 width: 1 encode: [0, 1] }
+        },
         pll MainPll {
             input: PllSource
-            refDivider: { min: 2 max: 63 }
-            multiplier: { min: 50 max: 432 }
+            refDivider: clockField { min: 2 max: 63 register: 0x40023804 shift: 0 width: 6 }
+            multiplier: clockField { min: 50 max: 432 register: 0x40023804 shift: 6 width: 9 }
             vcoIn: { min: 950000 max: 2100000 }
             vcoOut: { min: 100000000 max: 432000000 }
+            enableBit: { register: 0x40023800 bit: 24 }
+            readyBit: { register: 0x40023800 bit: 25 }
         },
-        divider PllP { input: MainPll divide: { values: [2, 4, 6, 8] } },
-        divider PllQ { input: MainPll divide: { min: 2 max: 15 } },
-        mux Sysclk { inputs: [Hsi, Hse, PllP] max: 216000000 },
-        divider Hclk { input: Sysclk divide: { values: [1, 2, 4, 8, 16, 64, 128, 256, 512] } max: 216000000 },
-        divider Pclk1 { input: Hclk divide: { values: [1, 2, 4, 8, 16] } max: 54000000 },
-        divider Pclk2 { input: Hclk divide: { values: [1, 2, 4, 8, 16] } max: 108000000 }
+        divider PllP {
+            input: MainPll
+            divide: clockField { values: [2, 4, 6, 8] encode: [0, 1, 2, 3] register: 0x40023804 shift: 16 width: 2 }
+        },
+        divider PllQ {
+            input: MainPll
+            divide: clockField { min: 2 max: 15 register: 0x40023804 shift: 24 width: 4 }
+        },
+        mux Sysclk {
+            inputs: [Hsi, Hse, PllP]
+            max: 216000000
+            selectField: clockField { register: 0x40023808 shift: 0 width: 2 encode: [0, 1, 2] }
+            statusField: clockField { register: 0x40023808 shift: 2 width: 2 }
+        },
+        divider Hclk {
+            input: Sysclk
+            max: 216000000
+            divide: clockField { values: [1, 2, 4, 8, 16, 64, 128, 256, 512] encode: [0, 8, 9, 10, 11, 12, 13, 14, 15] register: 0x40023808 shift: 4 width: 4 }
+        },
+        divider Pclk1 {
+            input: Hclk
+            max: 54000000
+            divide: clockField { values: [1, 2, 4, 8, 16] encode: [0, 4, 5, 6, 7] register: 0x40023808 shift: 10 width: 3 }
+        },
+        divider Pclk2 {
+            input: Hclk
+            max: 108000000
+            divide: clockField { values: [1, 2, 4, 8, 16] encode: [0, 4, 5, 6, 7] register: 0x40023808 shift: 13 width: 3 }
+        }
     ]
     clockSettings: [
         clockSetting PllSource { select: Hsi },
@@ -89,6 +90,35 @@ device STM32F7xx {
         clockSetting Hclk { divide: 1 },
         clockSetting Pclk1 { divide: 4 },
         clockSetting Pclk2 { divide: 2 }
+    ]
+    # The order RM0385 5.3 gives: the regulator's voltage scale (PWR_CR1 VOS,
+    # 0xC000 for scale 1) needs PWR's clock; the PLL changes only while it is off; above 180 MHz the regulator
+    # switches to over-drive; the
+    # flash gets its wait states (FLASH_ACR LATENCY, at 2.7 to 3.6 V) and
+    # prefetch and the ART accelerator on (PRFTEN | ARTEN) before the clock goes up; the prescalers before the switch.
+    clockSequence: [
+        enableClockGate { peripheral: PWR },
+        writeRegister { register: 0x40007000 mask: 0xC000 value: 0xC000 meta: "PWR: voltage scale 1" },
+        startClock { node: Hse },
+        configurePll { node: MainPll with: [PllSource, PllP, PllQ] },
+        whenFaster {
+            clock: Hclk
+            above: 180000000
+            steps: [
+                writeRegister { register: 0x40007000 mask: 0x10000 value: 0x10000 meta: "PWR: over-drive on (ODEN)" },
+                waitRegister { register: 0x40007004 mask: 0x10000 value: 0x10000 meta: "PWR: wait until ready (ODRDY)" },
+                writeRegister { register: 0x40007000 mask: 0x20000 value: 0x20000 meta: "PWR: switch to over-drive (ODSWEN)" },
+                waitRegister { register: 0x40007004 mask: 0x20000 value: 0x20000 meta: "PWR: wait until switched (ODSWRDY)" }
+            ]
+        },
+        setWaitStates {
+            clock: Hclk
+            upTo: [30000000, 60000000, 90000000, 120000000, 150000000, 180000000, 210000000, 216000000]
+            field: clockField { register: 0x40023C00 shift: 0 width: 4 }
+            alsoSet: 0x0300
+        },
+        setDividers { nodes: [Hclk, Pclk1, Pclk2] },
+        selectInput { node: Sysclk }
     ]
 
     # stm32.gpio.v2 registers, as offsets from each port's base (RM0090 8.4,
@@ -175,32 +205,31 @@ device STM32F7xx {
     # Instances at their base addresses. ip names the register design,
     # so one driver serves every chip that has it.
     peripherals: [
-        # How the runtime makes the clocks (stm32.rcc.f4: HSI/HSE, one PLL with
-        # P and Q outputs, AHB, APB1 and APB2 prescalers), and where it sets the
-        # flash wait states and the voltage scale (RM0385 2.2.2).
+        # The blocks the clockSequence writes to: the clock controller, the
+        # flash interface (wait states) and the power controller.
         clockController RCC @ 0x40023800 { ip: "stm32.rcc.f4" },
         flashInterface FLASH @ 0x40023C00 { ip: "stm32.flash.f4" },
-        power PWR @ 0x40007000 { ip: "stm32.pwr.f4" bus: "apb1" clockGate: { register: 0x40023840 bit: 28 } },
-        uart USART1 @ 0x40011000 { ip: "stm32.usart.v2" bus: "apb2" clockGate: { register: 0x40023844 bit: 4 } },
-        uart USART2 @ 0x40004400 { ip: "stm32.usart.v2" bus: "apb1" clockGate: { register: 0x40023840 bit: 17 } },
-        uart USART3 @ 0x40004800 { ip: "stm32.usart.v2" bus: "apb1" clockGate: { register: 0x40023840 bit: 18 } },
-        uart UART4 @ 0x40004C00 { ip: "stm32.usart.v2" bus: "apb1" clockGate: { register: 0x40023840 bit: 19 } },
-        uart UART5 @ 0x40005000 { ip: "stm32.usart.v2" bus: "apb1" clockGate: { register: 0x40023840 bit: 20 } },
-        uart USART6 @ 0x40011400 { ip: "stm32.usart.v2" bus: "apb2" clockGate: { register: 0x40023844 bit: 5 } },
-        uart UART7 @ 0x40007800 { ip: "stm32.usart.v2" bus: "apb1" clockGate: { register: 0x40023840 bit: 30 } },
-        uart UART8 @ 0x40007C00 { ip: "stm32.usart.v2" bus: "apb1" clockGate: { register: 0x40023840 bit: 31 } },
-        spi SPI1 @ 0x40013000 { ip: "stm32.spi.v2" bus: "apb2" clockGate: { register: 0x40023844 bit: 12 } },
-        spi SPI2 @ 0x40003800 { ip: "stm32.spi.v2" bus: "apb1" clockGate: { register: 0x40023840 bit: 14 } alsoAs: ["i2s"] },
-        spi SPI3 @ 0x40003C00 { ip: "stm32.spi.v2" bus: "apb1" clockGate: { register: 0x40023840 bit: 15 } alsoAs: ["i2s"] },
-        i2c I2C1 @ 0x40005400 { ip: "stm32.i2c.v2" bus: "apb1" clockGate: { register: 0x40023840 bit: 21 } },
-        i2c I2C2 @ 0x40005800 { ip: "stm32.i2c.v2" bus: "apb1" clockGate: { register: 0x40023840 bit: 22 } },
-        i2c I2C3 @ 0x40005C00 { ip: "stm32.i2c.v2" bus: "apb1" clockGate: { register: 0x40023840 bit: 23 } },
-        i2c I2C4 @ 0x40006000 { ip: "stm32.i2c.v2" bus: "apb1" clockGate: { register: 0x40023840 bit: 24 } },
+        power PWR @ 0x40007000 { ip: "stm32.pwr.f4" clock: Pclk1 clockGate: { register: 0x40023840 bit: 28 } },
+        uart USART1 @ 0x40011000 { ip: "stm32.usart.v2" clock: Pclk2 clockGate: { register: 0x40023844 bit: 4 } },
+        uart USART2 @ 0x40004400 { ip: "stm32.usart.v2" clock: Pclk1 clockGate: { register: 0x40023840 bit: 17 } },
+        uart USART3 @ 0x40004800 { ip: "stm32.usart.v2" clock: Pclk1 clockGate: { register: 0x40023840 bit: 18 } },
+        uart UART4 @ 0x40004C00 { ip: "stm32.usart.v2" clock: Pclk1 clockGate: { register: 0x40023840 bit: 19 } },
+        uart UART5 @ 0x40005000 { ip: "stm32.usart.v2" clock: Pclk1 clockGate: { register: 0x40023840 bit: 20 } },
+        uart USART6 @ 0x40011400 { ip: "stm32.usart.v2" clock: Pclk2 clockGate: { register: 0x40023844 bit: 5 } },
+        uart UART7 @ 0x40007800 { ip: "stm32.usart.v2" clock: Pclk1 clockGate: { register: 0x40023840 bit: 30 } },
+        uart UART8 @ 0x40007C00 { ip: "stm32.usart.v2" clock: Pclk1 clockGate: { register: 0x40023840 bit: 31 } },
+        spi SPI1 @ 0x40013000 { ip: "stm32.spi.v2" clock: Pclk2 clockGate: { register: 0x40023844 bit: 12 } },
+        spi SPI2 @ 0x40003800 { ip: "stm32.spi.v2" clock: Pclk1 clockGate: { register: 0x40023840 bit: 14 } alsoAs: ["i2s"] },
+        spi SPI3 @ 0x40003C00 { ip: "stm32.spi.v2" clock: Pclk1 clockGate: { register: 0x40023840 bit: 15 } alsoAs: ["i2s"] },
+        i2c I2C1 @ 0x40005400 { ip: "stm32.i2c.v2" clock: Pclk1 clockGate: { register: 0x40023840 bit: 21 } },
+        i2c I2C2 @ 0x40005800 { ip: "stm32.i2c.v2" clock: Pclk1 clockGate: { register: 0x40023840 bit: 22 } },
+        i2c I2C3 @ 0x40005C00 { ip: "stm32.i2c.v2" clock: Pclk1 clockGate: { register: 0x40023840 bit: 23 } },
+        i2c I2C4 @ 0x40006000 { ip: "stm32.i2c.v2" clock: Pclk1 clockGate: { register: 0x40023840 bit: 24 } },
         # The ADC of the F2, F4 and F7, and the DAC; every F7 has all four.
-        adc ADC1 @ 0x40012000 { ip: "stm32.adc.v2" bus: "apb2" clockGate: { register: 0x40023844 bit: 8 } channels: 19 },
-        adc ADC2 @ 0x40012100 { ip: "stm32.adc.v2" bus: "apb2" clockGate: { register: 0x40023844 bit: 9 } channels: 16 },
-        adc ADC3 @ 0x40012200 { ip: "stm32.adc.v2" bus: "apb2" clockGate: { register: 0x40023844 bit: 10 } channels: 16 },
-        dac DAC @ 0x40007400 { ip: "stm32.dac.v1" bus: "apb1" clockGate: { register: 0x40023840 bit: 29 } channels: 2 }
+        adc ADC1 @ 0x40012000 { ip: "stm32.adc.v2" clock: Pclk2 clockGate: { register: 0x40023844 bit: 8 } channels: 19 },
+        adc ADC2 @ 0x40012100 { ip: "stm32.adc.v2" clock: Pclk2 clockGate: { register: 0x40023844 bit: 9 } channels: 16 },
+        adc ADC3 @ 0x40012200 { ip: "stm32.adc.v2" clock: Pclk2 clockGate: { register: 0x40023844 bit: 10 } channels: 16 },
+        dac DAC @ 0x40007400 { ip: "stm32.dac.v1" clock: Pclk1 clockGate: { register: 0x40023840 bit: 29 } channels: 2 }
     ]
 
     resources: [
