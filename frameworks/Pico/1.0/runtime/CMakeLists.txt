@@ -19,6 +19,12 @@ set(STRIDE_PROGRAM_OBJ "" CACHE FILEPATH "Compiled Stride program object file")
 set(STRIDE_STRING_RUNTIME "" CACHE FILEPATH "Path to strideruntime_string.c")
 set(STRIDE_JIT_INCLUDE_DIR "" CACHE PATH "Path to stridejit include directory")
 set(STRIDE_RUNTIME_C "${CMAKE_CURRENT_LIST_DIR}/stride_pico_runtime.c" CACHE FILEPATH "Path to stride_pico_runtime.c")
+set(STRIDE_BOARD_HEADER "" CACHE FILEPATH "Path to generated stride_pico_board.h")
+
+if(STRIDE_BOARD_HEADER)
+  set_source_files_properties("${STRIDE_RUNTIME_C}" PROPERTIES
+    COMPILE_OPTIONS "-include;${STRIDE_BOARD_HEADER}")
+endif()
 
 add_executable(stride_firmware
   "${STRIDE_RUNTIME_C}"
@@ -28,6 +34,15 @@ add_executable(stride_firmware
 
 target_include_directories(stride_firmware PRIVATE "${STRIDE_JIT_INCLUDE_DIR}")
 target_compile_definitions(stride_firmware PRIVATE STRIDE_RT_REAL_IS_FLOAT=1)
+
+# The clock tree's settings, as the SDK's own definitions (XOSC_HZ,
+# SYS_CLK_HZ, PLL_SYS_*, PLL_USB_*): stride build reads them from the device's
+# clockSequence (sdkDefine steps). The SDK's sources build as part of this
+# target, so its clock set-up sees them.
+set(STRIDE_CLOCK_DEFINITIONS "" CACHE STRING "Clock definitions for pico-sdk, from the clock tree")
+if(STRIDE_CLOCK_DEFINITIONS)
+  target_compile_definitions(stride_firmware PRIVATE ${STRIDE_CLOCK_DEFINITIONS})
+endif()
 
 # Enable USB CDC stdio by default; UART stdio can also be enabled via board config.
 pico_enable_stdio_usb(stride_firmware 1)

@@ -20,6 +20,8 @@
 #include <stdint.h>
 #include <stdio.h>
 
+#include "hardware/gpio.h"
+#include "hardware/irq.h"
 #include "hardware/sync.h"
 #include "hardware/timer.h"
 #include "pico/stdlib.h"
@@ -40,6 +42,17 @@ void PicoLoopDomain_load(void) __attribute__((weak));
 int32_t PicoLoopDomain_init(void *state) __attribute__((weak));
 int32_t PicoLoopDomain_process(void *state) __attribute__((weak));
 extern uint8_t __stride_PicoLoopDomain_state[] __attribute__((weak));
+
+#ifdef STRIDE_PICO_ISR_DECLARATIONS
+STRIDE_PICO_ISR_DECLARATIONS
+#endif
+
+#ifdef STRIDE_PICO_GPIO_ISR_DISPATCH
+static void stride_pico_gpio_irq_callback(uint gpio, uint32_t events) {
+  (void)events;
+  STRIDE_PICO_GPIO_ISR_DISPATCH
+}
+#endif
 
 /* ---- Tick (1 kHz hardware repeating timer) ----------------------------- */
 
@@ -145,6 +158,9 @@ int main(void) {
   if (PicoLoopDomain_load) {
     PicoLoopDomain_load();
   }
+#ifdef STRIDE_PICO_ISR_LOAD
+  STRIDE_PICO_ISR_LOAD
+#endif
 
   if (RootDomain_init) {
     RootDomain_init(__stride_RootDomain_state);
@@ -155,6 +171,9 @@ int main(void) {
   if (PicoLoopDomain_init) {
     PicoLoopDomain_init(__stride_PicoLoopDomain_state);
   }
+#ifdef STRIDE_PICO_ISR_INIT
+  STRIDE_PICO_ISR_INIT
+#endif
 
   if (RootDomain_process) {
     RootDomain_process(__stride_RootDomain_state);

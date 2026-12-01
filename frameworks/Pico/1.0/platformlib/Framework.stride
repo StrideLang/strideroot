@@ -43,3 +43,8 @@ alias PlatformTimerDomain {
 alias PlatformTimerRate {
     entity: 1000
 }
+
+# Default template for interrupt-driven eventDomain declarations.
+alias PlatformInterruptDomain {
+    entity: PicoInterruptDomain
+}

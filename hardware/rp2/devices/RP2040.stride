@@ -13,38 +13,40 @@ device RP2040 {
     overlays: CortexM0Plus
     cpu: "cortex-m0plus"
     compilerFlags: "-march=armv6-m -mcpu=cortex-m0plus -mthumb"
-    clock: 125000000
-    # Clocks (doc/clocking.md, library ClockTree.stride), only described:
-    # the runtime starts them as the SDK does, and these settings say what
-    # it does. XOSC (from the board) / refDivider 1 * multiplier 125 = a
-    # 1500 MHz VCO, / 6 / 2 = 125 MHz for clk_sys; PLL_USB makes 48 MHz
-    # (1200 MHz / 5 / 5). The PLLs' post dividers are two dividers in a row.
-    # Not described yet: the ROSC, the GPIN inputs, the clk_ref and clk_sys
-    # glitchless and aux muxes as two steps, and fractional dividers.
+    # Clocks (doc/clocking.md, library ClockTree.stride). pico-sdk starts
+    # them before main(), and the clockSequence below hands it the tree's
+    # settings as its own definitions, so what the SDK sets up is what the
+    # tree says. By default: XOSC (from the board) / refDivider 1 *
+    # multiplier 125 = a 1500 MHz VCO, / 6 / 2 = 125 MHz for clk_sys;
+    # PLL_USB makes 48 MHz (1200 MHz / 5 / 5). The PLLs' post dividers are
+    # two dividers in a row. The SDK runs clk_sys from PLL_SYS undivided, so
+    # ClkSys only divides by 1. Not described yet: the ROSC, the GPIN inputs,
+    # the clk_ref and clk_sys glitchless and aux muxes as two steps,
+    # fractional dividers, and the regulator voltage faster clocks need.
     coreClock: ClkSys
     clockTree: [
         crystalInput Xosc { min: 1000000 max: 15000000 },
         pll PllSys {
             input: Xosc
-            refDivider: { min: 1 max: 63 }
-            multiplier: { min: 16 max: 320 }
+            refDivider: clockField { min: 1 max: 63 }
+            multiplier: clockField { min: 16 max: 320 }
             vcoIn: { min: 5000000 }
             vcoOut: { min: 750000000 max: 1600000000 }
         },
-        divider PllSysPostDiv1 { input: PllSys divide: { min: 1 max: 7 } },
-        divider PllSysOut { input: PllSysPostDiv1 divide: { min: 1 max: 7 } },
+        divider PllSysPostDiv1 { input: PllSys divide: clockField { min: 1 max: 7 } },
+        divider PllSysOut { input: PllSysPostDiv1 divide: clockField { min: 1 max: 7 } },
         pll PllUsb {
             input: Xosc
-            refDivider: { min: 1 max: 63 }
-            multiplier: { min: 16 max: 320 }
+            refDivider: clockField { min: 1 max: 63 }
+            multiplier: clockField { min: 16 max: 320 }
             vcoIn: { min: 5000000 }
             vcoOut: { min: 750000000 max: 1600000000 }
         },
-        divider PllUsbPostDiv1 { input: PllUsb divide: { min: 1 max: 7 } },
-        divider PllUsbOut { input: PllUsbPostDiv1 divide: { min: 1 max: 7 } },
+        divider PllUsbPostDiv1 { input: PllUsb divide: clockField { min: 1 max: 7 } },
+        divider PllUsbOut { input: PllUsbPostDiv1 divide: clockField { min: 1 max: 7 } },
         mux ClkRef { inputs: [Xosc] },
         mux ClkSysSource { inputs: [ClkRef, PllSysOut, PllUsbOut, Xosc] },
-        divider ClkSys { input: ClkSysSource divide: { min: 1 max: 16777215 } max: 133000000 },
+        divider ClkSys { input: ClkSysSource divide: clockField { values: [1] } max: 133000000 },
         mux ClkPeri { inputs: [ClkSys, PllSysOut, PllUsbOut, Xosc] }
     ]
     clockSettings: [
@@ -58,6 +60,19 @@ device RP2040 {
         clockSetting ClkSysSource { select: PllSysOut },
         clockSetting ClkSys { divide: 1 },
         clockSetting ClkPeri { select: ClkSys }
+    ]
+    clockSequence: [
+        sdkDefine { name: "XOSC_HZ" node: Xosc },
+        sdkDefine { name: "PLL_SYS_REFDIV" node: PllSys factor: "refDivider" },
+        sdkDefine { name: "PLL_SYS_VCO_FREQ_HZ" node: PllSys },
+        sdkDefine { name: "PLL_SYS_POSTDIV1" node: PllSysPostDiv1 factor: "divide" },
+        sdkDefine { name: "PLL_SYS_POSTDIV2" node: PllSysOut factor: "divide" },
+        sdkDefine { name: "SYS_CLK_HZ" node: ClkSys },
+        sdkDefine { name: "PLL_USB_REFDIV" node: PllUsb factor: "refDivider" },
+        sdkDefine { name: "PLL_USB_VCO_FREQ_HZ" node: PllUsb },
+        sdkDefine { name: "PLL_USB_POSTDIV1" node: PllUsbPostDiv1 factor: "divide" },
+        sdkDefine { name: "PLL_USB_POSTDIV2" node: PllUsbOut factor: "divide" },
+        sdkDefine { name: "USB_CLK_HZ" node: PllUsbOut }
     ]
     memory: {
         flash: 2097152
@@ -74,6 +89,7 @@ device RP2040 {
             outputToggle: 0xD000001C
             directionSet: 0xD0000024
             directionClear: 0xD0000028
+            interruptVector: "IO_IRQ_BANK0"
             fields: [
                 gpioField Function {
                     option: Gpio::_PinFunctions

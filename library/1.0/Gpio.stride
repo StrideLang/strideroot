@@ -459,6 +459,7 @@ type _GpioPortType {
 		typeProperty DirectionClear { name: "directionClear" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "Register whose 1 bits make pins inputs" },
 		typeProperty ClockGate { name: "clockGate" allowedTypes: _Any default: none required: off meta: "The register bit that turns on the port's clock, set before the port is used: { register: bit: } (STM32 RCC_AHB1ENR GPIOxEN). Its bit is in that register, not a pin of the port." },
 		typeProperty Access { name: "access" allowedTypes: constrainedEntity { allowed: [_PortAccess, _NoneLiteral] } default: none required: off meta: "AccessRegisters (default) or AccessDriver" },
+		typeProperty InterruptVector { name: "interruptVector" allowedTypes: constrainedEntity { allowed: [_StringLiteral, _NoneLiteral] } default: none required: off meta: "Shared hardware interrupt vector for all pins on this port (e.g. 'IO_IRQ_BANK0' on RP2040/RP2350)" },
 		typeProperty Fields { name: "fields" allowedTypes: constrainedList { allowed: [_GpioFieldType] } default: [] required: off meta: "Configuration fields: mode, pull, drive, slew, function select" }
 	]
 	inherits: [_Base]

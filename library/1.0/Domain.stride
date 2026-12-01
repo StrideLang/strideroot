@@ -234,9 +234,46 @@ type _DomainDefinition {
 			default: []
 			required: off
 			meta: "Parent-ticked subdomains executed in order after this domain's streams and stateMachines."
+		},
+		typeProperty Priority {
+			name: "priority"
+			allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] }
+			default: none
+			required: off
+			meta: "Optional interrupt priority (used by platforms with programmable interrupt priorities such as ARM NVIC or RISC-V PLIC)."
 		}
 	]
 	inherits: [_Base, _Callable]
+}
+
+type _EventDomainDefinition {
+	typeName: "eventDomain"
+	properties: [
+		typeProperty Framework {
+			name: "framework"
+			allowedTypes: constrainedEntity { allowed: [_StringLiteral, _FrameworkDescriptionType, _NoneLiteral] }
+			default: none
+			required: off
+			meta: "Target framework; defaults to the active framework's PlatformInterruptDomain."
+		},
+		typeProperty DomainRate {
+			name: "rate"
+			allowedTypes: constrainedEntity { allowed: [_RealLiteral, _IntLiteral, _MemberAccess, _Constant, _NoneLiteral] }
+			default: none
+			required: off
+			public: on
+			meta: "Optional rate for periodic interrupt domains; none (default) for asynchronous event triggers."
+		},
+		typeProperty Execution {
+			name: "execution"
+			allowedTypes: constrainedEntity { allowed: [_DomainExecution, _NoneLiteral] }
+			default: ExecutionInterrupt
+			required: off
+			meta: "Execution mode for this event domain; defaults to ExecutionInterrupt."
+		}
+	]
+	inherits: [_DomainDefinition]
+	meta: "An event-driven domain whose processing function runs when its trigger fires (default: hardware interrupt via ExecutionInterrupt)."
 }
 
 module Exit {

@@ -94,6 +94,22 @@ _domainDefinition PicoLoopDomain {
 	domainFunctionCode: ''
 }
 
+# Default template for interrupt-driven eventDomain declarations on Pico.
+# Preempts cooperative domains; excludes _PicoTimer (no Sleep) and
+# _PicoSerial (USB CDC stdio is not ISR-safe).
+_domainDefinition PicoInterruptDomain {
+	framework: _PicoFramework
+	parentDomain: RootDomain
+	requiresResources: [_RootContext, _PicoProcessor, _PicoFlashMemory, _PicoSram, _PicoGpio]
+	rate: none
+	execution: ExecutionInterrupt
+	qualityPolicy: QualityPolicy::Fast
+	sleepModule: none
+	substitutions: [ ]
+	domainIncludes: []
+	domainFunctionCode: ''
+}
+
 # Suspends PicoTickDomain for the given number of 1 ms ticks.
 platformModule __PicoTickSleep {
 	inputs: [UInt32]

@@ -115,6 +115,22 @@ _domainDefinition AvrLoopDomain {
 	domainFunctionCode: ''
 }
 
+# Default template for interrupt-driven eventDomain declarations on AVR.
+# Preempts cooperative domains; excludes _AvrTimer0 (no Sleep), _AvrUsart0
+# (no Serial), and _AvrMathLib (uses QualityPolicy::Fast polynomial approximations).
+_domainDefinition AvrInterruptDomain {
+	framework: _AvrFramework
+	parentDomain: RootDomain
+	requiresResources: [_RootContext, _AvrProcessor, _AvrFlashMemory, _AvrSram, _AvrGpio]
+	rate: none
+	execution: ExecutionInterrupt
+	qualityPolicy: QualityPolicy::Fast
+	sleepModule: none
+    substitutions: [ ]
+    domainIncludes: []
+	domainFunctionCode: ''
+}
+
 # Hardware Timer1 CTC interrupt domain. Preempts cooperative domains;
 # excludes _AvrTimer0 (no Sleep), _AvrUsart0 (no Serial), and _AvrMathLib
 # (uses QualityPolicy::Fast polynomial approximations).

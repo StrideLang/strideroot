@@ -15,19 +15,33 @@ device ATmega328P {
     overlays: AVR5
     cpu: "atmega328p"
     compilerFlags: "-mmcu=atmega328p"
-    clock: 16000000
     # Clocks (doc/clocking.md, library ClockTree.stride). The CKSEL fuses
     # pick the source and CLKPR divides it; nothing sets them at run time
     # yet, so the settings say what Arduino boards' fuses do: the crystal,
-    # divided by 1. The board gives the crystal, so the device alone has no
-    # core clock. The crystal oscillator takes 0.4 to 20 MHz.
+    # divided by 1. The board gives the crystal, and F_CPU is the tree's
+    # core clock, so a board with another crystal needs no other change. The
+    # device alone has no core clock. The crystal oscillator takes 0.4 to 20 MHz.
+    # Supply (datasheet, "Speed Grades"): 1.8 to 5.5 V, 4 MHz up to 2.7 V,
+    # 10 MHz up to 4.5 V, 20 MHz above. The datasheet allows a straight line
+    # between those points; these steps are the safe side of it.
+    supplies: { vdd: 5000 }
+    supplyLimits: { vdd: { min: 1800 max: 5500 } }
     coreClock: Clkpr
     clockTree: [
         oscillator Rc8 { frequency: 8000000 },
         oscillator Rc128k { frequency: 128000 },
         crystalInput Xtal { min: 400000 max: 20000000 },
         mux SystemClock { inputs: [Rc8, Rc128k, Xtal] },
-        divider Clkpr { input: SystemClock divide: { values: [1, 2, 4, 8, 16, 32, 64, 128, 256] } max: 20000000 }
+        divider Clkpr {
+            input: SystemClock
+            divide: clockField { values: [1, 2, 4, 8, 16, 32, 64, 128, 256] }
+            max: 20000000
+            ratings: [
+                clockRating { from: 1800 to: 2699 max: 4000000 },
+                clockRating { from: 2700 to: 4499 max: 10000000 },
+                clockRating { from: 4500 to: 5500 max: 20000000 }
+            ]
+        }
     ]
     clockSettings: [
         clockSetting SystemClock { select: Xtal },
@@ -84,17 +98,30 @@ device ATmega328P {
     # so no route needs a select code. Timer0 is the runtime's tick, so its
     # PWM outputs (PD5, PD6) are not offered.
     pinFeatures: [
-        pinFeatures PB1 { port: PortB bit: 1 routes: [pinRoute { function: Pwm1A }] },
-        pinFeatures PB2 { port: PortB bit: 2 routes: [pinRoute { function: Pwm1B }, pinRoute { function: Spi0Cs }] },
-        pinFeatures PB3 { port: PortB bit: 3 routes: [pinRoute { function: Pwm2A }, pinRoute { function: Spi0Sdo }] },
-        pinFeatures PB4 { port: PortB bit: 4 routes: [pinRoute { function: Spi0Sdi }] },
-        pinFeatures PB5 { port: PortB bit: 5 routes: [pinRoute { function: Spi0Sck }] },
-        pinFeatures PC0 { port: PortC bit: 0 adc: 0 },
-        pinFeatures PC1 { port: PortC bit: 1 adc: 1 },
-        pinFeatures PC2 { port: PortC bit: 2 adc: 2 },
-        pinFeatures PC3 { port: PortC bit: 3 adc: 3 },
-        pinFeatures PC4 { port: PortC bit: 4 adc: 4 routes: [pinRoute { function: I2c0Sda }] },
-        pinFeatures PC5 { port: PortC bit: 5 adc: 5 routes: [pinRoute { function: I2c0Scl }] },
+        pinFeatures PB0 { port: PortB bit: 0
+                          interruptSource: gpioInterrupt Pcint0 { vector: "PCINT0_vect" enableRegister: 104 enableBit: 0 pinMaskRegister: 107 } },
+        pinFeatures PB1 { port: PortB bit: 1 routes: [pinRoute { function: Pwm1A }]
+                          interruptSource: gpioInterrupt Pcint1 { vector: "PCINT0_vect" enableRegister: 104 enableBit: 0 pinMaskRegister: 107 } },
+        pinFeatures PB2 { port: PortB bit: 2 routes: [pinRoute { function: Pwm1B }, pinRoute { function: Spi0Cs }]
+                          interruptSource: gpioInterrupt Pcint2 { vector: "PCINT0_vect" enableRegister: 104 enableBit: 0 pinMaskRegister: 107 } },
+        pinFeatures PB3 { port: PortB bit: 3 routes: [pinRoute { function: Pwm2A }, pinRoute { function: Spi0Sdo }]
+                          interruptSource: gpioInterrupt Pcint3 { vector: "PCINT0_vect" enableRegister: 104 enableBit: 0 pinMaskRegister: 107 } },
+        pinFeatures PB4 { port: PortB bit: 4 routes: [pinRoute { function: Spi0Sdi }]
+                          interruptSource: gpioInterrupt Pcint4 { vector: "PCINT0_vect" enableRegister: 104 enableBit: 0 pinMaskRegister: 107 } },
+        pinFeatures PB5 { port: PortB bit: 5 routes: [pinRoute { function: Spi0Sck }]
+                          interruptSource: gpioInterrupt Pcint5 { vector: "PCINT0_vect" enableRegister: 104 enableBit: 0 pinMaskRegister: 107 } },
+        pinFeatures PC0 { port: PortC bit: 0 adc: 0
+                          interruptSource: gpioInterrupt Pcint8 { vector: "PCINT1_vect" enableRegister: 104 enableBit: 1 pinMaskRegister: 108 } },
+        pinFeatures PC1 { port: PortC bit: 1 adc: 1
+                          interruptSource: gpioInterrupt Pcint9 { vector: "PCINT1_vect" enableRegister: 104 enableBit: 1 pinMaskRegister: 108 } },
+        pinFeatures PC2 { port: PortC bit: 2 adc: 2
+                          interruptSource: gpioInterrupt Pcint10 { vector: "PCINT1_vect" enableRegister: 104 enableBit: 1 pinMaskRegister: 108 } },
+        pinFeatures PC3 { port: PortC bit: 3 adc: 3
+                          interruptSource: gpioInterrupt Pcint11 { vector: "PCINT1_vect" enableRegister: 104 enableBit: 1 pinMaskRegister: 108 } },
+        pinFeatures PC4 { port: PortC bit: 4 adc: 4 routes: [pinRoute { function: I2c0Sda }]
+                          interruptSource: gpioInterrupt Pcint12 { vector: "PCINT1_vect" enableRegister: 104 enableBit: 1 pinMaskRegister: 108 } },
+        pinFeatures PC5 { port: PortC bit: 5 adc: 5 routes: [pinRoute { function: I2c0Scl }]
+                          interruptSource: gpioInterrupt Pcint13 { vector: "PCINT1_vect" enableRegister: 104 enableBit: 1 pinMaskRegister: 108 } },
         pinFeatures PD0 { port: PortD bit: 0 routes: [pinRoute { function: Uart0Rx }] reservedBy: "Usart0" },
         pinFeatures PD1 { port: PortD bit: 1 routes: [pinRoute { function: Uart0Tx }] reservedBy: "Usart0" },
         pinFeatures PD2 { port: PortD bit: 2
@@ -126,7 +153,15 @@ device ATmega328P {
                                   options: [Gpio::InterruptLevelLow, Gpio::InterruptBothEdges, Gpio::InterruptFalling, Gpio::InterruptRising]
                                   codes: [0, 1, 2, 3]
                               }
-                          } }
+                          } },
+        pinFeatures PD4 { port: PortD bit: 4
+                          interruptSource: gpioInterrupt Pcint20 { vector: "PCINT2_vect" enableRegister: 104 enableBit: 2 pinMaskRegister: 109 } },
+        pinFeatures PD5 { port: PortD bit: 5
+                          interruptSource: gpioInterrupt Pcint21 { vector: "PCINT2_vect" enableRegister: 104 enableBit: 2 pinMaskRegister: 109 } },
+        pinFeatures PD6 { port: PortD bit: 6
+                          interruptSource: gpioInterrupt Pcint22 { vector: "PCINT2_vect" enableRegister: 104 enableBit: 2 pinMaskRegister: 109 } },
+        pinFeatures PD7 { port: PortD bit: 7
+                          interruptSource: gpioInterrupt Pcint23 { vector: "PCINT2_vect" enableRegister: 104 enableBit: 2 pinMaskRegister: 109 } }
     ]
 
     tickTimer: "Timer0"
