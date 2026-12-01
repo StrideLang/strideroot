@@ -1,0 +1,61 @@
+# Declarative Resource & Environment Provider Adapters
+# Stride core talks to IResourceProvider (query, provision, prepareExecution)
+# rather than hardcoding uv, west, conda, or git. Providers are tried in order
+# of priority after ManualLocalProvider (~/.stride/local/installations.stride).
+
+environmentProvider UvPythonProvider {
+    kind: "python"
+    priority: 10
+    probeCommand: "uv --version"
+    createEnvCommand: 'uv venv "%envRoot%"'
+    installPackagesCommand: 'uv pip install --python "%envRoot%" %packages%'
+    runPrefix: ["uv", "run", "--python", "%envExecutable%"]
+    platforms: ["Windows", "Linux", "macOS"]
+}
+
+environmentProvider StandardVenvProvider {
+    kind: "python"
+    priority: 20
+    probeCommand: "python --version"
+    createEnvCommand: 'python -m venv "%envRoot%"'
+    installPackagesCommand: '"%envExecutable%" -m pip install %packages%'
+    platforms: ["Windows", "Linux", "macOS"]
+}
+
+environmentProvider CondaPythonProvider {
+    kind: "python"
+    priority: 30
+    probeCommand: "conda --version"
+    createEnvCommand: 'conda create -y -p "%envRoot%" python'
+    installPackagesCommand: 'conda run -p "%envRoot%" pip install %packages%'
+    runPrefix: ["conda", "run", "--no-capture-output", "-p", "%envRoot%"]
+    platforms: ["Windows", "Linux", "macOS"]
+}
+
+workspaceProvider GitSparseProvider {
+    kind: "git"
+    priority: 10
+    probeCommand: "git --version"
+    cloneCommand: 'git clone --filter=blob:none --sparse --depth 1 --branch %ref% "%url%" "%dest%"'
+    cloneDefaultCommand: 'git clone --filter=blob:none --sparse --depth 1 "%url%" "%dest%"'
+    sparseCommand: 'git -C "%dest%" sparse-checkout set %sparsePaths%'
+    platforms: ["Windows", "Linux", "macOS"]
+}
+
+workspaceProvider WestWorkspaceProvider {
+    kind: "west"
+    priority: 20
+    probeCommand: "west --version"
+    initCommand: 'west init -m "%url%" --mr %ref% "%dest%"'
+    updateCommand: "west update --narrow -o=--depth=1"
+    platforms: ["Windows", "Linux", "macOS"]
+}
+
+workspaceProvider ArchiveProvider {
+    kind: "archive"
+    priority: 30
+    probeCommand: "curl --version"
+    downloadCommand: 'curl -fSL "%url%" -o "%archive%"'
+    extractCommand: 'cmake -E tar xf "%archive%"'
+    platforms: ["Windows", "Linux", "macOS"]
+}

@@ -121,6 +121,8 @@ hardwareBoard STM32F4Discovery {
     clockTree: [
         crystalInput Hse { frequency: 8000000 }
     ]
+    # The board's regulator gives the chip 3.0 V (UM1472, "Power supply").
+    supplies: { vdd: 3000 }
     # USART2 on PA2/PA3 (alternate function 7). Only the STM32F407G-DISC1
     # (MB997D) routes it to the ST-LINK's USB serial port; on older MB997B/C
     # boards connect a USB-serial adapter to PA2 (TX), PA3 (RX) and GND.

@@ -1,0 +1,353 @@
+# Clocking: plan for what remains
+
+`clocking.md` describes what exists. This file plans the rest, in the order
+it should be built. Each stage says what it adds to the schema, the
+compiler and the data, how it is tested, and when it is done.
+
+## Rules every stage follows
+
+- **Facts about hardware are Stride data.** Chips, families, boards and
+  SDKs are described in `.stride` files. stridec, stridegen and the runtimes
+  stay generic executors: they know node kinds and step kinds, never a chip,
+  a controller design or an SDK's names. If a stage seems to need `if (chip
+  == ...)`, the schema is missing a property; add it.
+- **New behaviour is a new declarative kind, which the compiler can check.**
+  A new kind of node, step, rating or requirement can be checked; general
+  code can't. An escape hatch to hand-written code is a last resort, and it
+  must show in the data (a step that names it).
+- **Every stage is tested on a made-up device as well as real ones,** to
+  show that the rules don't depend on a vendor. Real devices are tested
+  against their reference manual's procedure, write for write.
+- **What can't be verified is written down.** Hardware that hasn't been
+  flashed, a datasheet table only partly entered, or an assumption about a
+  board goes in the device file's comments and in the stage's notes below.
+
+## Where things stand
+
+Done:
+
+- the tree, its settings and register fields;
+- the start sequence and its order checks;
+- the core clock from the tree on every platform;
+- pico-sdk fed from the tree;
+- supply rails, with limits and wait-state tables that depend on them.
+
+Not yet run on hardware: the STM32 start sequences (F4, F7, G0) and the
+pico-sdk definitions. Stage 0 covers that.
+
+## Stage 0: verify on hardware (before building more on it)
+
+Flash PortableBlink (`stride flash ... -D Board::<Board>`) on each board we
+have. Check that:
+
+- the LED blinks at the expected rate. The tick is SysTick from
+  `STRIDE_CORE_CLOCK_HZ` on STM32, and the SDK timer on Pico.
+- the console prints readably at 115200 baud, which shows that the
+  console's clock node is right;
+- on STM32, a debugger reading RCC_CFGR.SWS, RCC_PLLCFGR and FLASH_ACR
+  shows the values in `stride_board.h`.
+
+Order: STM32F746G-DISCO first (it covers over-drive and 7 wait states),
+then NUCLEO-G0B1RE (it must never wait for HSE), then STM32F4DISCOVERY, Pico
+and Pico 2.
+
+Done when every board that is at hand has been checked and the result is
+noted in its board file. If a board fails, fix the data, then add a test
+that would have caught it.
+
+## Stage 1: board facts beyond the supply
+
+**Goal.** The rest of what a board says about its clocks can be checked:
+whether a crystal is really there, how accurate it is, and which clock pins
+it drives.
+
+**Schema** (`ClockTree.stride`, `crystalInput` and `oscillator`):
+
+- **`fitted` on `crystalInput`:** `on` (the default when a frequency is
+  given), `off`, or a string saying what connects it ("solder bridge SB17").
+  A used node whose `fitted` is a string is a warning naming the condition.
+  When it is `off`, the node has no clock.
+- **`accuracy`:** in ppm, on `oscillator` and `crystalInput`. The board
+  gives the crystal's; the device gives its RC oscillators'.
+- **`externalClock`:** a new kind of node, a pin a board can drive with a
+  clock (I2S_CKIN, MCO from another chip). Its data is `frequency` and the
+  pin. A board gives the frequency, just as for a crystal.
+
+**Compiler.** The evaluator carries the worst-case accuracy down every path.
+Through a PLL or divider, the ppm of the input carries over unchanged.
+`ClockNode` gets `accuracyPpm`.
+
+**Data.**
+
+- NUCLEO-G0B1RE: `fitted: "SB17/SB19 closed (UM2324)"`. Check the bridge
+  numbers against UM2324 before writing them.
+- The boards' crystals: their ppm, where their schematics say.
+- STM32 HSI accuracy from the datasheets (HSI16 ±1% is ±10000 ppm).
+
+**Tests.**
+
+- A board whose HSE depends on a bridge, run from HSE, warns.
+- A board with HSE `fitted: off`, run from HSE, is an error.
+- Accuracy carries through a PLL.
+
+**Done when** no fact a board's documentation gives about its clocks has
+to live in a comment.
+
+## Stage 2: consumers (peripherals' needs, kernel clocks, timers, constants)
+
+**Goal.** Every peripheral gets its clock from a node, with checks for what
+its kind needs, and programs read frequencies as constants.
+
+**Schema.**
+
+- **`kernelClock` on `_PeripheralType`:** a node, usually a mux, for
+  peripherals with their own clock source (G0 USART1SEL, the H7 kernel
+  clocks). Without one, the kernel clock is `clock`.
+- **`clockNeeds` on each peripheral kind:** a list of requirement records,
+  checked like ratings:
+  - `clockNeed { frequency: 48000000 tolerance: 2500 }` (ppm, USB);
+  - `clockNeed { max: 36000000 }` (ADC);
+  - `clockNeed { multipleOf: ... }` (I2S MCLK).
+
+  The kind gives defaults (the USB kind always needs 48 MHz), and the
+  device's instance can narrow them.
+- **The uart's needs come from the program's baud rate:** clock ≥ 16 ×
+  baud, and a baud error under 2%. They are checked where the baud rate is
+  known: the console now, and the program's uart configuration later.
+- **`multiplier` as a node kind:** `input`, `factor`, and `when: {
+  node: Pclk1 notEqual: 1 }` for the STM32 rule that APB timers run at
+  twice the bus clock. `when` takes a node's divide setting, so it stays
+  data.
+- **Timer clocks:** each timer peripheral gets `clock: Apb1Timers`.
+
+**Compiler.**
+
+- **Checking needs:** `evaluateClockTree` checks every peripheral's needs
+  against its node's frequency and accuracy (stage 1). A need applies only
+  to peripherals the program uses, or ones a board role claims, such as
+  the console.
+- **Constants for programs:** `PlatformInitializer` declares one constant
+  per used node, `PlatformClocks::<Node>` in Hz, besides
+  `PlatformClockFrequency`. `Timer.stride`'s helpers take the timer's node
+  constant instead of the core clock.
+- **One way to look up a peripheral's clock:** the console code in
+  `stm32_board.cpp` and in the AVR/Pico builders all ask
+  `peripheralClock(hw, name)`.
+
+**Data.**
+
+- `clock:` on every peripheral of the RP2 devices (ClkPeri for the UARTs,
+  ClkSys for the rest) and of the AVRs (Clkpr). Their peripherals are
+  listed as `uartRx/uartTx` pin functions today. First list the instances
+  as `uart` peripherals, as on STM32.
+- `Apb1Timers`/`Apb2Timers` multiplier nodes on the F4 and F7, and a `Tim`
+  multiplier on the G0.
+- USB peripherals on the F4 and F7 with their 48 MHz need. This depends on
+  stage 1 for accuracy: HSI can't meet ±0.25%.
+
+**Tests.**
+
+- A board using USB from a clock that isn't 48 MHz is an error.
+- A baud rate the console's clock can't make is an error, and its message
+  names the node.
+- `PlatformClocks::Pclk1` exists and is 42 MHz on STM32F4DISCOVERY.
+- The timer clock is twice Pclk1 when Pclk1 / 4, and equal when Pclk1 / 1.
+
+**Done when** no peripheral in the library has a clock the compiler can't
+name, and the timer helpers take their clock from the tree.
+
+## Stage 3: power levels
+
+**Goal.** Voltage scaling, over-drive and regulator levels become data with
+checks. The build picks the lowest level that runs the clocks, instead of
+`writeRegister` and `whenFaster`.
+
+**Schema.**
+
+- **A `regulator` node:** not a clock, but listed in the tree so steps can
+  name it. Its `levels` are a list of `powerLevel { name: code: ratings:
+  [...] steps: [...] }`. A level's ratings say which node frequencies it
+  allows, with the same `clockRating` record as for supplies. Its steps
+  enter it (the VOS field, over-drive's enable and ready bits).
+- **Ratings keyed by level:** `clockRating { level: "scale1" max: ... }`,
+  alongside `supply:`. Wait-state tables can be keyed by level too (the G0's
+  range 1 and range 2).
+- **A `setPowerLevel { node: Regulator }` step:** enters the chosen level,
+  running that level's steps.
+
+**Compiler.** The evaluator tries the levels in order, lowest first, and
+keeps the first whose ratings hold for every node. Its error, when none
+does, lists each level and the node that rules it out. The planner's
+order check also requires `setPowerLevel` to come before any change to a
+node whose rating depends on the level.
+
+**Data.**
+
+- **F4:** VOS scale 1 and 2. The F407 has one VOS bit; the F42x/F446 have
+  two bits and over-drive. Give each chip its own levels.
+- **F7:** VOS scales 1 to 3, plus over-drive.
+- **G0:** range 1 and range 2, with their wait-state tables.
+- **RP2040 and RP2350:** the core regulator voltages, VREG 0.85 to 1.30 V,
+  with clk_sys limits. The SDK sets them from `SYS_CLK_VREG_VOLTAGE_MIN`,
+  so the sequence passes that through `sdkDefine`. 200 MHz on RP2040 then
+  becomes a valid setting.
+- Remove the F7's `writeRegister` VOS step and its `whenFaster`.
+
+**Tests.**
+
+- The F7 at 216 MHz picks scale 1 with over-drive, and at 144 MHz picks
+  scale 2 without it. Both are checked write for write against RM0385.
+- A clock no level allows names the node.
+- RP2040 at 200 MHz sets VREG 1.15 V.
+
+**Done when** no device uses `writeRegister` for its regulator.
+
+## Stage 4: the compiler emits the start-up
+
+**Goal.** No runtime has clock code. The compiler puts the start-up into
+the program for every framework, and the JIT and the C++ generator get it
+too.
+
+**Compiler.**
+
+- **The function:** a codegen pass emits `__stride_clocks_start()` from the
+  plan, as volatile read-modify-writes and polling loops. This is the GPIO
+  setup's `llvm::gpio modify` plus a new `llvm::gpio wait`. It isn't part
+  of a domain, because it must run before the console and the tick start.
+- **Entry point:** each runtime's `main()` calls it first; it is weak, so
+  hardware without a sequence links. The C runtime's `STRIDE_CLOCK_STEPS`
+  goes away.
+- **C++ generator:** writes the same operations as a C function.
+- **The JIT and hosted targets:** no operations; constants only.
+
+**Tests.**
+
+- The emitted IR for STM32F4DISCOVERY has the 13 operations in order.
+- PortableBlink builds and links on every STM32 board, and its
+  `clock_init` disassembly matches the header's operations, as checked by
+  hand in step 2.
+- Then stage 0 again on one board per family.
+
+**Done when** `stride_stm32_runtime.c` has no clock code and the header
+has no `STRIDE_CLOCK_STEPS`.
+
+## Stage 5: more step kinds, and AVR clocks at run time
+
+**Goal.** The step vocabulary covers the designs that need more than a
+write and a wait.
+
+**Schema.**
+
+- **`timedWrite { register: unlock: value: within: 4 }`:** a protected
+  write, CLKPCE then CLKPR within 4 cycles on AVR. The emitter (stage 4)
+  generates the two stores back to back with interrupts off. A runtime
+  can't express that, which is why it waits for stage 4.
+- **`delay { cycles: }` or `delay { us: }`:** for oscillators that need a
+  start-up time instead of a ready bit.
+- **`waitRegister`:** already exists. SAMD's sync-busy bits use it.
+- **`callDriver { function: "..." }`:** the escape hatch: a C function the
+  framework provides. The order checks treat it as starting and setting
+  every node it lists in `nodes:`.
+
+**Data.**
+
+- **AVR:** `clockSequence: [timedWrite { register: CLKPR ... }]`. CLKPR
+  gets its register fields, and the divider becomes settable at run time.
+- **AVR fuses:** a `fuses` record on the device (CKSEL, CKDIV8, with their
+  codes). `stride flash` reads the fuses with avrdude before writing and
+  refuses when they don't match the tree's SystemClock choice. It never
+  writes fuses.
+
+**Tests.**
+
+- The AVR CLKPR sequence emits the two stores with nothing between them.
+- A fuse mismatch is reported, using a fake avrdude in the test, as the
+  `commandFlasher` tests do.
+
+## Stage 6: the solver and clock requests
+
+**Goal.** A project names the frequencies it needs and the compiler finds
+the settings.
+
+**Schema.** `clockRequests: [clockRequest { node: Hclk frequency: max },
+clockRequest { node: PllQ frequency: 48000000 tolerance: 2500 }]` on the
+board or the project's rig. Peripherals' needs from stage 2 act as
+requests too.
+
+**Compiler.**
+
+- **Search:** over every free setting (factors, mux choices, power levels)
+  within its limits, keeping only candidates the evaluator accepts. A PLL
+  has about 10^5 to 10^6 factor combinations, which is quick at compile
+  time.
+- **Ranking:** how far each request misses, then lower VCO jitter (a
+  higher phase-detector input), then the lower power level.
+- **Settings the project fixed stay fixed.**
+- **Output:** a `clockSettings` list, the same thing a project writes by
+  hand. Everything after it (evaluation, planning, emitting) is unchanged.
+  `stride build -v` prints the chosen settings so they can be pasted into a
+  rig.
+
+**Tests.**
+
+- F4: `Hclk max` with USB gives 168 MHz with Q = 48 MHz.
+- G0: `Hclk 48 MHz` picks the lowest power level.
+- A request no setting meets is an error, naming the closest candidate.
+
+## Stage 7: more designs
+
+Each design should need only data. If one needs C++, that is a schema gap,
+and it is fixed in the schema first.
+
+| Design | Needs from earlier stages | New data |
+|---|---|---|
+| STM32H7 | fractional PLL factors (`clockField { fraction: { bits: 13 } }`), power levels, kernel clocks | three PLLs with P, Q and R outputs, the D1/D2/D3 domains |
+| SAMD21/51 | `waitRegister` for sync-busy, muxes in front of each consumer | GCLK generators as mux + divider pairs; DFLL48M as a PLL with a reference |
+| nRF52 | none | HFINT and HFXO as a mux; LFCLK |
+| i.MX RT | a factor that is a numerator over the register value (PFD: 18 / N) | PLLs, PFDs, clock roots |
+| ESP32 | `sdkDefine` or `callDriver` | CPU frequency presets |
+| RP2 without the SDK | glitchless and aux muxes as two steps | only if a project needs settings the SDK can't make |
+| Multi-core chips (RT595) | a `coreClock` per core | one per `coreInstance` |
+
+For each design:
+
+1. Write the tree, settings and sequence.
+2. Test the sequence write for write against the vendor's own start-up
+   code.
+3. Add PortableBlink support and build it.
+4. Run stage 0 when the board is at hand.
+
+## Stage 8: generating devices
+
+Writing register fields by hand is the slowest and most error-prone part
+of each family.
+
+- **Generate the register data:** `tools/devicegen` (`hardware_model.md`)
+  should generate the trees' register data from CMSIS-SVD: the field
+  positions and widths, and the enable and ready bits.
+- **Keep the rest hand-written:** limits, ratings, wait-state tables and
+  sequences, in an overrides file that the generator merges.
+- **A check that works today:** compare every field in a hand-written tree
+  with the SVD's, so register mistakes surface without hardware.
+
+## Stage 9: changing clocks at run time
+
+Low-power modes and switching audio rates: a device lists alternative
+settings, and a Stride state machine decides when to switch. The compiler
+generates each switch's operations and its constants, so programs never
+write clock registers. This is out of scope until domains can change rate.
+
+## Order and dependencies
+
+```text
+0 hardware check ─┐
+1 board facts ────┼─> 2 consumers ─> 6 solver
+3 power levels ───┘        │
+4 emitted start-up ─> 5 step kinds (timedWrite needs 4)
+7 designs: after 2-5 for what each needs; 8 helps every design
+9 run-time changes: last
+```
+
+Stages 1 to 3 are each a few days of work and independent of one another.
+Stage 4 touches the LLVM backend and is the largest. Stage 6 needs 2 and 3
+so that its search space is right.

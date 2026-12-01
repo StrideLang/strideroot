@@ -1,0 +1,76 @@
+# Stride Component Registry Index
+# Used by 'stride component search', 'stride component install <name>', and 'stride component outdated'.
+# Users can override or extend this catalog via ~/.stride/index/Index.stride.
+
+componentEntry FreeRTOS {
+    name: "freertos"
+    componentVersion: "1.0.0"
+    kind: ComponentKind::Framework
+    description: "FreeRTOS RTOS system, framework, and CMake runtime adapter for Stride"
+    gitUrl: "https://github.com/StrideLang/stride-freertos.git"
+    gitTag: "v1.0.0"
+    provides: providesSpec {
+        systems: ["FreeRTOS"]
+        frameworks: ["FreeRTOS"]
+    }
+    lifecycle: lifecycleInfo {
+        production: "Active"
+        support: "Official"
+        since: "2026-01-01"
+    }
+}
+
+componentEntry Zephyr {
+    name: "zephyr"
+    componentVersion: "1.0.0"
+    kind: ComponentKind::Framework
+    description: "Zephyr RTOS system, framework, and West/Python workspace integration"
+    gitUrl: "https://github.com/StrideLang/stride-zephyr.git"
+    gitTag: "v1.0.0"
+    provides: providesSpec {
+        systems: ["Zephyr"]
+        frameworks: ["Zephyr"]
+    }
+    lifecycle: lifecycleInfo {
+        production: "Active"
+        support: "Official"
+        since: "2026-01-01"
+    }
+}
+
+componentEntry PicoSdk {
+    name: "pico_sdk"
+    componentVersion: "1.0.0"
+    kind: ComponentKind::Framework
+    description: "Raspberry Pi Pico (RP2040/RP2350) external SDK component"
+    gitUrl: "https://github.com/StrideLang/stride-pico-sdk.git"
+    gitTag: "v1.0.0"
+    provides: providesSpec {
+        systems: ["RP2040", "RP2350"]
+        frameworks: ["PicoSdk"]
+    }
+    lifecycle: lifecycleInfo {
+        production: "Active"
+        support: "Official"
+        since: "2026-01-01"
+    }
+}
+
+componentEntry LibDaisy {
+    name: "libdaisy"
+    componentVersion: "1.0.0"
+    kind: ComponentKind::Framework
+    description: "Electro-Smith Daisy Seed audio DSP hardware & framework component"
+    gitUrl: "https://github.com/StrideLang/stride-libdaisy.git"
+    gitTag: "v1.0.0"
+    provides: providesSpec {
+        systems: ["Daisy"]
+        frameworks: ["LibDaisy"]
+        platforms: ["DaisySeed"]
+    }
+    lifecycle: lifecycleInfo {
+        production: "Active"
+        support: "Community"
+        since: "2026-01-01"
+    }
+}

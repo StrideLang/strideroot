@@ -35,7 +35,10 @@ device STM32G0xx {
     # at most 64 MHz. Registers: RCC_CR 0x40021000, RCC_CFGR 0x40021008,
     # RCC_PLLCFGR 0x4002100C (RM0444 5.4). LSI and LSE are started by their
     # own registers, which the tree doesn't describe yet.
-    clock: 64000000
+    # Supply: VDD 1.7 to 3.6 V, nominally 3.3 V. In range 1 the flash wait
+    # states don't depend on it.
+    supplies: { vdd: 3300 }
+    supplyLimits: { vdd: { min: 1700 max: 3600 } }
     coreClock: Hclk
     clockTree: [
         oscillator Hsi16 { frequency: 16000000 },

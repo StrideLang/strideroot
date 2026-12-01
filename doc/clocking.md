@@ -1,10 +1,23 @@
 # Clocking in Stride
 
-Status: done for STM32F4, F7 and G0, where the clock tree, its registers and
-the order the clocks start in are all data. `stride build` checks them, and
-the STM32 runtime runs the register writes it generates. The RP2040, RP2350
-and AVR trees are described only. The rest (peripherals' needs, power levels,
-the solver, emitting the steps from the LLVM backend) is design.
+Status: every platform takes its core clock from the clock tree
+(`F_CPU`, `PlatformClockFrequency`, SysTick), and a layer that also states
+`clock` must agree with it.
+
+- **STM32F4, F7 and G0:** the clock tree, its registers and the order the
+  clocks start in are all data. `stride build` checks them, and the STM32
+  runtime runs the register writes it generates.
+- **RP2040 and RP2350:** pico-sdk starts the clocks from the tree's
+  settings, passed to it as compile definitions.
+- **AVR:** the fuses choose the clock and the board's crystal gives it.
+
+On every platform, the limits that depend on the board's supply voltage
+(speed grades, wait-state tables) are checked against the voltage the
+board gives.
+
+The rest (board facts beyond the supply, peripherals' needs, power levels,
+the compiler emitting the start-up, the solver) is planned stage by stage
+in `clocking-plan.md`.
 
 ## Why
 
@@ -128,6 +141,7 @@ The rules:
 | `enableClockGate { peripheral: PWR }` | Turns on a peripheral's `clockGate` and waits until it reads back |
 | `writeRegister { register: mask: value: meta: }`, `waitRegister { ... }` | A write or a wait the tree has no node for yet, such as the voltage scale |
 | `whenFaster { clock: Hclk above: 180000000 steps: [...] }` | Steps only some speeds need, such as STM32F7 over-drive |
+| `sdkDefine { name: "SYS_CLK_HZ" node: ClkSys }`, `sdkDefine { name: "PLL_SYS_POSTDIV1" node: PllSysPostDiv1 factor: "divide" }` | For a framework whose SDK starts the clocks: a compile definition that carries a node's frequency, or one of its settings, to the SDK. It writes no register. |
 
 A step for a node that isn't used does nothing. A node is used when a path
 reaches it from `coreClock`, or from a node that `setDividers` or
@@ -164,6 +178,111 @@ The operations match what the hand-written `clock_init()` did before,
 write for write (`ClockTree.Stm32SequencesMatchTheOldRuntime`). They have
 not been run on hardware since this change.
 
+### When an SDK starts the clocks
+
+pico-sdk starts the RP2 clocks before `main()`, from definitions such as
+`SYS_CLK_HZ` and `PLL_SYS_POSTDIV1`. The RP2040 and RP2350 sequences are
+`sdkDefine` steps that map tree nodes to those definitions.
+
+`stride build` passes them to the SDK as `STRIDE_CLOCK_DEFINITIONS`, which
+the Pico runtime's CMakeLists adds to the firmware target. So a project's
+`clockSettings` change what the SDK sets up: a PllSys multiplier of 133
+gives a 1596 MHz VCO and a 133 MHz clk_sys.
+
+The SDK's names live in the device file, not in C++, so another SDK-started
+design (ESP-IDF, nRF Connect) needs only its own `sdkDefine` steps. A
+sequence for such a framework may not write registers, because its runtime
+has no code to run them.
+
+The SDK runs clk_sys from PLL_SYS undivided, so the RP2 trees allow ClkSys
+only `divide: 1`.
+
+## The core clock
+
+`coreClock(hw)` (`clocktree.hpp`) is the one place every pass and backend
+gets the core clock:
+
+- **PlatformClockFrequency:** `PlatformInitializer` declares it from this.
+- **F_CPU on AVR, and the general firmware build:** `board_builder.cpp`.
+- **STRIDE_CORE_CLOCK_HZ on STM32:** `stm32_board.cpp`.
+
+When the hardware has a clock tree, the core clock is its `coreClock`
+node's frequency, and `clock` is left out. A layer that states `clock`
+anyway must agree: "clock is 100 MHz but its clockTree makes Hclk 168 MHz;
+set clock: 168000000, or leave clock out". Hardware without a tree still
+gives `clock`.
+
+A device whose core runs from a crystal has no core clock until a board
+gives the crystal. The ATmega328P is one: its 16 MHz is the Uno's crystal,
+not the chip's. Firmware for the bare chip is an error that says a board
+gives the crystal; a program with no board compiles for the host and needs
+no core clock. A board with another crystal, such as an 8 MHz Pro Mini,
+needs only `crystalInput Xtal { frequency: 8000000 }`, and `F_CPU`
+follows.
+
+## Supplies
+
+What a chip may run at often depends on its supply: the ATmega328P's speed
+grades, or the rows of an STM32's flash wait-state table. A board says what
+it feeds the chip, as rails named in mV:
+
+```stride
+# device: its nominal supply, and the range the chip runs from
+supplies: { vdd: 5000 }
+supplyLimits: { vdd: { min: 1800 max: 5500 } }
+
+# board: what it really gives (merged key by key)
+supplies: { vdd: 3300 }
+```
+
+Any node can depend on a rail through `ratings`: a list of `clockRating {
+supply: from: to: min: max: }`. The first rating whose range holds the
+board's voltage applies, as well as the node's own `min` and `max`:
+
+```stride
+divider Clkpr {
+    ...
+    max: 20000000
+    ratings: [
+        clockRating { from: 1800 to: 2699 max: 4000000 },
+        clockRating { from: 2700 to: 4499 max: 10000000 },
+        clockRating { from: 4500 to: 5500 max: 20000000 }
+    ]
+}
+```
+
+A `setWaitStates` step can likewise give one `waitStateTable { from: to:
+upTo: [...] }` per supply range instead of a single `upTo`.
+
+The rules:
+
+- **Rails are named.** `supply:` defaults to `"vdd"`, and a chip may depend
+  on any rail (`vddcore`, `vbat`). Nothing in the compiler knows a rail's
+  name.
+- **A supply outside `supplyLimits` is an error:** "vdd is 1.5 V, outside
+  the 1.8 V to 5.5 V the chip runs from (supplyLimits)".
+- **A voltage no rating or table covers is an error,** not a guess: "Clkpr
+  has nothing for vdd 1.6 V (it covers 1.8 V to 5.5 V)". A device whose
+  datasheet rows are only partly entered (the F7 has only its 2.7 to 3.6 V
+  row) thus refuses boards outside what is described.
+- **Violations name the voltage:** "ProMini16: Clkpr is 16 MHz, above its
+  max of 10 MHz at vdd 3.3 V".
+- **A rating or table on a rail the hardware doesn't give is an error,**
+  asking for `supplies: { <rail>: <mV> }`.
+
+Data so far:
+
+- **ATmega328P:** 1.8 to 5.5 V, at 4 / 10 / 20 MHz.
+- **ATmega2560:** 2.7 to 5.5 V, at 8 / 16 MHz.
+- **STM32F4:** RM0090's four wait-state rows. STM32F4DISCOVERY runs the
+  chip at 3.0 V.
+- **STM32F7:** the 2.7 to 3.6 V row only.
+- **STM32G0:** a supply range only; in range 1 its wait states don't depend
+  on VDD.
+
+The AVR speed grades are steps on the safe side of the datasheet's straight
+line between its points.
+
 ## What the build checks
 
 On the tree itself, whatever the settings:
@@ -184,11 +303,34 @@ On the settings:
 - the tree has no loop;
 - the core clock has a clock, is a whole number of Hz, and equals `clock`.
 
-On the sequence:
+On the sequence as a whole, which is what makes it safe to run on any
+chip:
+
+- **Every used node that needs starting is started.** A source or PLL with
+  an `enableBit` needs a `startClock` or `configurePll`, and an output with
+  one needs to be in a `configurePll`'s `with`. Otherwise: "Xt is used but
+  no step starts it: add startClock { node: Xt } to clockSequence".
+- **Every used setting with a register is written,** by `selectInput`,
+  `setDividers` or `configurePll`.
+- **Nothing runs from a clock before the steps that set it up:**
+  - a `selectInput` comes after every step that starts or sets a node on
+    its new path;
+  - a `configurePll` comes after the steps that start its input. For
+    example: "selectInput Sysclk runs from Pll before configurePll Pll sets
+    it up; move it after".
+- **Preparation comes first.** A `setWaitStates` or `whenFaster` for a
+  clock comes before every step that changes a node on that clock's path:
+  "setWaitStates Sysclk comes after selectInput Sysclk, which changes
+  Sysclk; prepare for a clock before it goes up".
+
+And step by step:
 
 - every node a step names exists and has the right kind and register data;
 - the wait states cover the clock: "Hclk runs at 200 MHz, faster than
   setWaitStates allows (up to 168 MHz)".
+
+These rules know nothing about a chip: `ClockTree.SequenceOrderIsChecked`
+tests them on a made-up device.
 
 The schema check (`checkHardware`) catches unknown keys, including inside
 `clockField`.
@@ -205,10 +347,13 @@ no frequency ...".
   - The F7 sequence switches to over-drive above 180 MHz.
   - The G0 tree has HSISYS, LSI and LSE, and PLL outputs P and Q that are
     off. LSI and LSE have no registers yet.
-- **RP2040 and RP2350:** described only: XOSC, PLL_SYS and PLL_USB with
-  their two post dividers in a row, clk_ref, clk_sys and clk_peri.
-- **ATmega328P and ATmega2560:** described only: the RC oscillators, the
-  crystal, the CKSEL mux (fuses) and the CLKPR divider.
+- **RP2040 and RP2350:** XOSC, PLL_SYS and PLL_USB with their two post
+  dividers in a row, clk_ref, clk_sys and clk_peri. pico-sdk starts them
+  from `sdkDefine` steps.
+- **ATmega328P and ATmega2560:** the RC oscillators, the crystal, the CKSEL
+  mux and the CLKPR divider. Nothing sets them at run time, since the fuses
+  choose the source and CLKPR stays at its reset value. Only the frequency
+  is used, as `F_CPU`.
 
 ## Peripherals and other consumers
 
@@ -249,12 +394,12 @@ The node kinds were chosen so that these designs need data, not new C++.
 
 ## Still to design
 
+In brief; `clocking-plan.md` plans each stage in detail.
+
 - **Power levels.** The voltage scale and over-drive are raw register steps
   today (`writeRegister`, `whenFaster`). They should become a `regulator`
   with levels, each with its own node limits and register codes, so the
   build picks the lowest level that runs the clocks.
-- **Wait states by supply voltage.** `upTo` is the table for one voltage
-  range; the board's supply should pick the table.
 - **Requests and the solver.** A project names frequencies and the compiler
   finds the settings:
 
@@ -279,6 +424,15 @@ The node kinds were chosen so that these designs need data, not new C++.
   | C++ generator (`Codegen::Cpp`) | `stride_clock_init()` and `constexpr` frequencies |
   | Hosted targets | Nothing to program |
 
+- **AVR at run time.**
+  - Writing CLKPR from the tree needs a timed-write step: CLKPCE, then the
+    value within 4 cycles.
+  - The fuses should be read and checked against the tree's CKSEL choice,
+    never written, since a wrong fuse can make a chip unprogrammable
+    without a high-voltage programmer.
+- **RP2 without the SDK's clock code.** Stride's own register sequence
+  would need the glitchless and aux mux switching order as steps. It is
+  worth doing only if a project needs settings the SDK can't make.
 - **Low-power modes:** alternative settings per power state, switched at run
   time. Out of scope until domains can change rate.
 
@@ -300,11 +454,20 @@ board, and its register writes to equal the old `clock_init()`'s.
 3. **(done for STM32)** Register fields, `clockSequence`, the operation list,
    and the runtime that runs it. Peripherals' `bus` became a `clock` node
    reference. Still to do: the LLVM backend emits the operations.
-4. Peripherals' needs per kind, kernel-clock muxes, timer clocks, and
-   frequencies as program constants.
-5. Power levels and wait-state tables by voltage.
-6. The solver and `clockRequest`.
-7. Other designs: program the RP2040/RP2350 and AVR clocks from their trees,
-   then nRF, i.MX RT and ESP32. Multi-core chips get a clock per core
-   (`hardware_model.md`, "Scaling").
-8. Low-power modes.
+4. **(done)** The sequence's order checks, and the core clock from the
+   tree on every platform. RP2 clocks reach pico-sdk as `sdkDefine` steps.
+5. **(done)** Supplies: named rails, `supplyLimits`, `clockRating` and
+   `waitStateTable`.
+
+The rest is planned in `clocking-plan.md`:
+
+- hardware checks;
+- board facts beyond the supply;
+- consumers;
+- power levels;
+- the compiler emitting the start-up;
+- more step kinds;
+- the solver;
+- more designs;
+- generating devices;
+- run-time changes.

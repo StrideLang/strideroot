@@ -86,10 +86,39 @@ type _ClockNodeType {
 		typeProperty Min { name: "min" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "The lowest frequency the node may run at, in Hz" },
 		typeProperty Max { name: "max" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "The highest frequency the node may run at, in Hz: SYSCLK's 168 MHz, APB1's 42 MHz" },
 		typeProperty EnableBit { name: "enableBit" allowedTypes: _Any default: none required: off meta: "The bit that turns it on: { register: bit: } (STM32 RCC_CR HSEON, PLLON; RCC_PLLCFGR PLLREN for a PLL output)" },
-		typeProperty ReadyBit { name: "readyBit" allowedTypes: _Any default: none required: off meta: "The bit that reads 1 once it runs: { register: bit: } (HSERDY, PLLRDY)" }
+		typeProperty ReadyBit { name: "readyBit" allowedTypes: _Any default: none required: off meta: "The bit that reads 1 once it runs: { register: bit: } (HSERDY, PLLRDY)" },
+		typeProperty Ratings { name: "ratings" allowedTypes: constrainedList { allowed: [_Any] } default: [] required: off meta: "Limits that depend on a supply rail, as clockRating entries: the one whose range holds the board's voltage applies as well as min and max (the ATmega328P's 10 MHz below 4.5 V)" }
 	]
 	inherits: [_Base]
-	meta: "A node of a device's clock tree. Its min and max limit its output frequency."
+	meta: "A node of a device's clock tree. Its min and max limit its output frequency, and its ratings add limits for the board's supply."
+}
+
+# Limits that hold only on part of a supply's range. The rail is named, so a
+# chip can depend on any of its supplies (vdd, vddcore, vbat), as the
+# hardware's supplies record gives them in mV.
+type _ClockRatingType {
+	typeName: "clockRating"
+	properties: [
+		typeProperty Supply { name: "supply" allowedTypes: _StringLiteral default: "vdd" required: off meta: "The rail, a key of the hardware's supplies" },
+		typeProperty From { name: "from" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "Lowest voltage it covers, in mV" },
+		typeProperty To { name: "to" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "Highest voltage it covers, in mV" },
+		typeProperty Min { name: "min" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "Lowest frequency in Hz at those voltages" },
+		typeProperty Max { name: "max" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "Highest frequency in Hz at those voltages" }
+	]
+	inherits: [_Base]
+	meta: "A node's frequency limits on part of a supply's range, from the datasheet's speed grades or operating conditions: clockRating { supply: 'vdd' from: 2700 to: 4499 max: 10000000 }. The first entry that holds the board's voltage applies; a voltage no entry holds is an error."
+}
+
+type _WaitStateTableType {
+	typeName: "waitStateTable"
+	properties: [
+		typeProperty Supply { name: "supply" allowedTypes: _StringLiteral default: "vdd" required: off meta: "The rail, a key of the hardware's supplies" },
+		typeProperty From { name: "from" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "Lowest voltage it covers, in mV" },
+		typeProperty To { name: "to" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "Highest voltage it covers, in mV" },
+		typeProperty UpTo { name: "upTo" allowedTypes: constrainedList { allowed: [_IntLiteral] } required: on meta: "The highest frequency for 0, 1, 2, ... wait states at those voltages" }
+	]
+	inherits: [_Base]
+	meta: "One row of a datasheet's wait-state table, for part of a supply's range"
 }
 
 # Sources
@@ -215,7 +244,8 @@ type _SetWaitStatesType {
 	typeName: "setWaitStates"
 	properties: [
 		typeProperty Clock { name: "clock" allowedTypes: _Any required: on meta: "The node the memory runs from (HCLK)" },
-		typeProperty UpTo { name: "upTo" allowedTypes: constrainedList { allowed: [_IntLiteral] } required: on meta: "The highest frequency for 0, 1, 2, ... wait states, from the datasheet's table for the board's supply voltage" },
+		typeProperty UpTo { name: "upTo" allowedTypes: constrainedList { allowed: [_IntLiteral] } default: [] required: off meta: "The highest frequency for 0, 1, 2, ... wait states, when they don't depend on the supply" },
+		typeProperty Tables { name: "tables" allowedTypes: constrainedList { allowed: [_Any] } default: [] required: off meta: "waitStateTable entries, one per supply range: the one that holds the board's voltage applies" },
 		typeProperty Field { name: "field" allowedTypes: _Any required: on meta: "Where the number of wait states goes, a clockField (FLASH_ACR LATENCY)" },
 		typeProperty AlsoSet { name: "alsoSet" allowedTypes: _IntLiteral default: 0 required: off meta: "Bits set in the same register: prefetch, caches, ART accelerator" }
 	]
@@ -263,4 +293,15 @@ type _WhenFasterType {
 	]
 	inherits: [_ClockStepType]
 	meta: "Steps only some speeds need, such as STM32F7 over-drive above 180 MHz"
+}
+
+type _SdkDefineType {
+	typeName: "sdkDefine"
+	properties: [
+		typeProperty Name { name: "name" allowedTypes: _StringLiteral required: on meta: "The definition, e.g. 'SYS_CLK_HZ'" },
+		typeProperty Node { name: "node" allowedTypes: _Any required: on meta: "The node it comes from" },
+		typeProperty Factor { name: "factor" allowedTypes: constrainedEntity { allowed: [_StringLiteral, _NoneLiteral] } default: none required: off meta: "A setting of the node ('divide', 'refDivider', 'multiplier'); without one, its frequency in Hz" }
+	]
+	inherits: [_ClockStepType]
+	meta: "For a framework whose SDK starts the clocks (pico-sdk): a compile definition that carries the tree's setting to it, e.g. sdkDefine { name: 'SYS_CLK_HZ' node: ClkSys }. A sequence of sdkDefine steps writes no register itself."
 }

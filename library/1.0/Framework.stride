@@ -295,7 +295,21 @@ type _DeviceType {
 			allowedTypes: _IntLiteral
 			default: 0
 			required: off
-			meta: "Core clock in Hz, the one the runtime sets up. When the device has a clockTree, the build checks that its coreClock makes this clock."
+			meta: "Core clock in Hz, for hardware without a clockTree. With one, leave it out: the core clock is the coreClock node's frequency, and a layer that states clock must agree with it."
+		},
+		typeProperty Supplies {
+			name: "supplies"
+			allowedTypes: _Any
+			default: none
+			required: off
+			meta: "The supply rails in mV, by name: { vdd: 3300 }. The device gives its nominal supply; a board gives what it feeds the chip. Clock ratings and wait-state tables pick their row by it."
+		},
+		typeProperty SupplyLimits {
+			name: "supplyLimits"
+			allowedTypes: _Any
+			default: none
+			required: off
+			meta: "The range each rail may have, in mV: { vdd: { min: 1800 max: 5500 } }. The build checks the board's supplies against it."
 		},
 		typeProperty ClockTree {
 			name: "clockTree"
@@ -529,6 +543,13 @@ type _HardwareBoardType {
 			required: off
 			meta: "Board changes to device memory, e.g. { bootloader: 512 }"
 		},
+		typeProperty Supplies {
+			name: "supplies"
+			allowedTypes: _Any
+			default: none
+			required: off
+			meta: "What the board feeds the chip, in mV, by rail: { vdd: 3300 }. Merged key by key with the device's nominal supplies."
+		},
 		typeProperty ClockTree {
 			name: "clockTree"
 			allowedTypes: constrainedList { allowed: [_Any] }
@@ -548,7 +569,7 @@ type _HardwareBoardType {
 			allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] }
 			default: none
 			required: off
-			meta: "The core clock in Hz when the board's clockSettings change it"
+			meta: "The core clock in Hz, checked against the clock tree's. Usually left out: the tree gives it."
 		},
 		typeProperty Console {
 			name: "console"

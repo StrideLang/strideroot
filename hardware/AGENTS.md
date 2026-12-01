@@ -103,11 +103,15 @@ can buy).
 - **Clocks**: describe them as a `clockTree` of nodes with `clockSettings`,
   name the core's node in `coreClock`, and give the order they start in as
   a `clockSequence` (`library/1.0/ClockTree.stride`, `doc/clocking.md`).
-  `clock` is the core clock in Hz, and the build checks that the tree makes
-  it.
+  Leave `clock` out: the core clock is the `coreClock` node's frequency,
+  and a layer that states `clock` must agree with it.
   - Describe what the chip has, not only the default path: every source a
     mux can pick, and PLL outputs that are off (`enable: off`).
   - Default to the internal oscillator, so the family works on any board.
+  - Give the supply: `supplies: { vdd: <nominal mV> }` and `supplyLimits:
+    { vdd: { min: max: } }`. Copy the datasheet's speed grades as node
+    `ratings` and its wait-state rows as `waitStateTable`s. Enter only rows
+    you have checked; a board outside them is then an error, not a guess.
   - Name nodes as the reference manual does (`Hsi`, `MainPll`, `Sysclk`,
     `Pclk1`).
   - Copy the limits from the datasheet, and the register fields from the
@@ -120,7 +124,13 @@ can buy).
     - the switch last.
 
     A step for a node that isn't used does nothing, so list `startClock`
-    for every crystal input.
+    for every crystal input. The build checks the order: every used node
+    started and set, nothing switched to before it is set up, and wait
+    states before the clock goes up.
+  - When the framework's SDK starts the clocks (pico-sdk), the sequence is
+    `sdkDefine` steps that hand the tree's settings to the SDK by its own
+    names (`sdkDefine { name: "SYS_CLK_HZ" node: ClkSys }`). The SDK's names
+    belong in the device file, never in stridec.
 - **No interrupts yet**: don't declare interrupt capabilities until the
   runtime has vectors for them (`doc/hardware_model.md`, "Later").
 
@@ -145,7 +155,8 @@ differs from the family. Name the package in the header comment.
 - Give the crystal as a node of the device's tree, even when the default
   clocks don't use it: `clockTree: [crystalInput Hse { frequency: <Hz> }]`.
   Add `bypass: on` when it is a clock signal (an ST-LINK's MCO) rather than
-  a crystal.
+  a crystal. Give the voltage the board feeds the chip when it isn't the
+  device's nominal one: `supplies: { vdd: 3000 }`.
 - Say how it is flashed in `flashers`, using the same entry names as the
   device so they merge: `openocd OpenOCD { interface: "interface/stlink.cfg"
   speed: 2000 }`. Leave out `transport` unless the probe needs one; OpenOCD's

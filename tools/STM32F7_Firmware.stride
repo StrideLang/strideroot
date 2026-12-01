@@ -2,11 +2,21 @@ pathTemplate STM32F7RootTemplate {
     displayName: "STM32F7 Firmware root path"
     output: STM32F7FirmwareRoot
     meta: ""
-    platforms: ['macOS', 'Windows', 'Linux'] 
+    platforms: ['macOS', 'Windows', 'Linux']
 }
 
 pathSearch STM32F7RootSearch {
     pathTemplate: STM32F7RootTemplate
     rootPathRegex: "~/STM32Cube/Repository/STM32Cube_FW_F7_V1.16.0"
+    envVar: "STM32CUBE_F7_PATH"
+    expectedFiles: ["Drivers/STM32F7xx_HAL_Driver/Inc/stm32f7xx_hal.h"]
+    platforms: ['macOS', 'Windows', 'Linux']
+}
+
+toolManualProvision STM32F7ManualProvision {
+    pathTemplate: STM32F7RootTemplate
+    downloadUrl: "https://www.st.com/en/embedded-software/stm32cubef7.html"
+    instructions: "Download STM32CubeF7 from STMicroelectronics (requires ST account) and register it with: stride tool set STM32F7FirmwareRoot <extracted-dir>"
+    expectedFiles: ["Drivers/STM32F7xx_HAL_Driver/Inc/stm32f7xx_hal.h"]
     platforms: ['macOS', 'Windows', 'Linux']
 }

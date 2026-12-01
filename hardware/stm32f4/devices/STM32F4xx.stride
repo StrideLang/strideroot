@@ -29,7 +29,9 @@ device STM32F4xx {
     # MainPll { refDivider: <crystal / 1 MHz> }]. HSE takes a 4 to 26 MHz
     # crystal (DS8626). Registers: RCC_CR 0x40023800, RCC_PLLCFGR 0x40023804,
     # RCC_CFGR 0x40023808 (RM0090 6.3).
-    clock: 168000000
+    # Supply: VDD 1.8 to 3.6 V, nominally 3.3 V; a board gives its own.
+    supplies: { vdd: 3300 }
+    supplyLimits: { vdd: { min: 1800 max: 3600 } }
     coreClock: Hclk
     clockTree: [
         oscillator Hsi { frequency: 16000000 },
@@ -101,9 +103,15 @@ device STM32F4xx {
         writeRegister { register: 0x40007000 mask: 0xC000 value: 0x4000 meta: "PWR: voltage scale 1" },
         startClock { node: Hse },
         configurePll { node: MainPll with: [PllSource, PllP, PllQ] },
+        # RM0090 table 10 (F405/F407): the HCLK each wait state allows, by VDD.
         setWaitStates {
             clock: Hclk
-            upTo: [30000000, 60000000, 90000000, 120000000, 150000000, 168000000]
+            tables: [
+                waitStateTable { from: 2700 to: 3600 upTo: [30000000, 60000000, 90000000, 120000000, 150000000, 168000000] },
+                waitStateTable { from: 2400 to: 2699 upTo: [24000000, 48000000, 72000000, 96000000, 120000000, 144000000, 168000000] },
+                waitStateTable { from: 2100 to: 2399 upTo: [22000000, 44000000, 66000000, 88000000, 110000000, 132000000, 154000000, 168000000] },
+                waitStateTable { from: 1800 to: 2099 upTo: [20000000, 40000000, 60000000, 80000000, 100000000, 120000000, 140000000, 160000000] }
+            ]
             field: clockField { register: 0x40023C00 shift: 0 width: 4 }
             alsoSet: 0x0700
         },

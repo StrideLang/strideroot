@@ -28,7 +28,9 @@ device STM32F7xx {
     # MainPll { refDivider: <crystal / 1 MHz> }]. HSE takes a 4 to 26 MHz
     # crystal (DS10916). Registers: RCC_CR 0x40023800, RCC_PLLCFGR 0x40023804,
     # RCC_CFGR 0x40023808 (RM0385 5.3).
-    clock: 216000000
+    # Supply: VDD 1.7 to 3.6 V, nominally 3.3 V; a board gives its own.
+    supplies: { vdd: 3300 }
+    supplyLimits: { vdd: { min: 1700 max: 3600 } }
     coreClock: Hclk
     clockTree: [
         oscillator Hsi { frequency: 16000000 },
@@ -111,9 +113,13 @@ device STM32F7xx {
                 waitRegister { register: 0x40007004 mask: 0x20000 value: 0x20000 meta: "PWR: wait until switched (ODSWRDY)" }
             ]
         },
+        # RM0385 table 5, the 2.7 to 3.6 V row. The lower rows are not
+        # described yet, so a board below 2.7 V is an error until they are.
         setWaitStates {
             clock: Hclk
-            upTo: [30000000, 60000000, 90000000, 120000000, 150000000, 180000000, 210000000, 216000000]
+            tables: [
+                waitStateTable { from: 2700 to: 3600 upTo: [30000000, 60000000, 90000000, 120000000, 150000000, 180000000, 210000000, 216000000] }
+            ]
             field: clockField { register: 0x40023C00 shift: 0 width: 4 }
             alsoSet: 0x0300
         },
