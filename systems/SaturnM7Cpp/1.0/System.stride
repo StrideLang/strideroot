@@ -22,7 +22,7 @@ platform _STM32F7Platform {
 #}
 
 
-system SaturnM7 {
+system SaturnM7Cpp {
     platforms: [_STM32F7Platform]
     connections: []
 }

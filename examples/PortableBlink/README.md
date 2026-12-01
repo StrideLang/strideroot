@@ -16,6 +16,7 @@ variants and hardware rig files.
 | `BlinkRigSTM32F4Discovery.stride` | Hardware rig for STM32F4DISCOVERY (`STM32F4Discovery`). |
 | `BlinkRigSTM32F746GDiscovery.stride` | Hardware rig for STM32F746G-DISCO (`STM32F746GDiscovery`). |
 | `BlinkRigNucleoG0B1RE.stride` | Hardware rig for NUCLEO-G0B1RE (`NucleoG0B1RE`). |
+| `BlinkRigSaturnM7.stride` | Hardware rig for Saturn M7 (`SaturnM7`). |
 | `schematic-uno.svg`, `schematic-mega.svg` | The circuit for the AVR boards. |
 | `breadboard-uno.svg`, `breadboard-mega.svg` | The parts on a breadboard, wired to the AVR boards. |
 
@@ -73,6 +74,7 @@ stride build PortableBlink.stride -D Board::Pico2     # Raspberry Pi Pico 2 (.uf
 stride build PortableBlink.stride -D Board::F4Disco   # STM32F4DISCOVERY (.bin / .hex / .elf)
 stride build PortableBlink.stride -D Board::F746Disco # STM32F746G-DISCO (.bin / .hex / .elf)
 stride build PortableBlink.stride -D Board::NucleoG0B1 # NUCLEO-G0B1RE (.bin / .hex / .elf)
+stride build PortableBlink.stride -D Board::SaturnM7   # Saturn M7 (.bin / .hex / .elf)
 
 stride flash PortableBlink.stride --port=COM3                 # Flash Uno via serial
 stride flash PortableBlink.stride -D Board::Mega --port=COM3  # Flash Mega via serial
@@ -81,6 +83,7 @@ stride flash PortableBlink.stride -D Board::Pico2 --probe     # Flash Pico 2 via
 stride flash PortableBlink.stride -D Board::F4Disco           # Flash STM32F4DISCOVERY via ST-Link (OpenOCD)
 stride flash PortableBlink.stride -D Board::F746Disco         # Flash STM32F746G-DISCO via ST-Link (OpenOCD)
 stride flash PortableBlink.stride -D Board::NucleoG0B1        # Flash NUCLEO-G0B1RE via its ST-LINK (OpenOCD)
+stride flash PortableBlink.stride -D Board::SaturnM7          # Flash Saturn M7 via FT232H (OpenOCD)
 ```
 
 `stride build` finds the `BlinkRig*` file next to the program first, then the

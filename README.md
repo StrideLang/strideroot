@@ -9,7 +9,7 @@
 | Directory | Description |
 | :--- | :--- |
 | **`library/`** | Standard library modules (`1.0/`), including core types, math, DSP, control, linear algebra, estimation, I/O, sensors, state machines, windowing, and testing utilities. |
-| **`systems/`** | Target system definitions (`Desktop`, `DesktopAudio`, `DesktopFunctions`, `JIT`, `AVR`, `Pico`, `STM32F4`, `STM32F7`, `SaturnM7`, `Wiring`, `TestSystem`). |
+| **`systems/`** | Target system definitions (`Desktop`, `DesktopAudio`, `DesktopFunctions`, `JIT`, `AVR`, `Pico`, `STM32F4`, `STM32F7`, `SaturnM7Cpp`, `Wiring`, `TestSystem`). |
 | **`frameworks/`** | Runtime and build frameworks (`JIT`, `Cpp`, `RtAudio`, `DesktopTemplate`, `AVR`, `Pico`, `STM32` (all STM32 families), `Wiring`, `TestFramework`). |
 | **`platforms/`** | Platform definitions (`AVR`, `JIT`, `Pico`, `STM32F4`, `STM32F7`, `ST`, `Test`, `generic`): each `Platform.stride` lists the chips the platform runs (`supportedDevices`) and its policies. |
 | **`hardware/`** | Boards, devices and cores, one folder per family (`avr`, `rp2`, `stm32f4`, `stm32f7`, `cortex-m`), each with `boards/`, `devices/` and `cores/`. They name no platform. Read `hardware/AGENTS.md` before adding a device or board. |

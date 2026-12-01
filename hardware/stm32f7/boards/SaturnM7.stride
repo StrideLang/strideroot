@@ -32,10 +32,33 @@ hardwareBoard SaturnM7 {
         pin PK1 { port: GPIOK bit: 1 },
         pin PK2 { port: GPIOK bit: 2 },
         pin PK3 { port: GPIOK bit: 3 },
-        pin LED { port: GPIOK bit: 3 }
+        pin PK4 { port: GPIOK bit: 4 },
+        pin PK7 { port: GPIOK bit: 7 },
+        pin PC12 { port: GPIOC bit: 12 },
+        pin PD2 { port: GPIOD bit: 2 },
+
+        # On-board user LEDs (LED_RED on PK3, LED_GREEN on PK4), user button (PK7), and UART5 console
+        pin LED       { port: GPIOK bit: 3 },
+        pin LED_RED   { port: GPIOK bit: 3 },
+        pin LED_GREEN { port: GPIOK bit: 4 },
+        pin BUTTON    { port: GPIOK bit: 7 },
+        pin VCP_TX    { port: GPIOC bit: 12 },
+        pin VCP_RX    { port: GPIOD bit: 2 }
     ]
-    # No console: the board's serial wiring isn't described yet, so Print
-    # goes nowhere. Add console: { peripheral: tx: rx: select: } when it is.
+    # 25 MHz HSE crystal. The chip runs from its internal oscillator unless
+    # a project sets clockSettings: [clockSetting PllSource { select: Hse },
+    # clockSetting MainPll { refDivider: 25 }].
+    clockTree: [
+        crystalInput Hse { frequency: 25000000 }
+    ]
+    # UART5 on PC12/PD2 (alternate function 8).
+    console: {
+        peripheral: UART5
+        tx: VCP_TX
+        rx: VCP_RX
+        select: 8
+        baud: 115200
+    }
     flashers: [
         openocd OpenOCD {
             interface: "interface/ftdi/saturnM7-FT232H.cfg"

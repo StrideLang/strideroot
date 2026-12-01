@@ -38,7 +38,7 @@ What each system in `systems/` can build today, and where its examples are:
 | Pico | Pico | C++ templates (older generator) | `systems/Pico/examples`, not built by this toolchain yet |
 | Wiring | Wiring | C++ templates (older generator) | `systems/Wiring/examples`, `frameworks/Wiring/examples`, not built yet |
 | Desktop, DesktopAudio, DesktopFunctions | Wiring with Cpp, RtAudio or DesktopTemplate | C++ templates (older generator) | `systems/DesktopFunctions/1.0/examples`, not built yet |
-| SaturnM7 | STM32F7 | C++ templates (older generator) | `systems/SaturnM7/examples`, not built yet |
+| SaturnM7Cpp | STM32F7 | C++ templates (older generator) | `systems/SaturnM7Cpp/examples`, not built yet |
 
 An example moves here when its system builds with the current toolchain, and
 then the examples test builds it too.

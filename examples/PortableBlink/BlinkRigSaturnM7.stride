@@ -1,0 +1,37 @@
+#
+# BlinkRigSaturnM7: PortableBlink wired to a Saturn M7 (STM32F769BI).
+#
+#   BUTTON -- on-board user button (PK7), active high
+#   LED    -- on-board red user LED (PK3)
+#   PA0    -- relay module input (PA0), hardware open drain, active low
+#
+
+package BlinkRigSaturnM7
+
+import Gpio
+import SaturnM7
+
+hardwareBoard BlinkRigSaturnM7 {
+    overlays: SaturnM7
+}
+
+gpioPin Button {
+    pin: SaturnM7::BUTTON
+    mode: Gpio::PinInput
+    pull: Gpio::PullNone
+    activeLow: off
+}
+
+gpioPin Status {
+    pin: SaturnM7::LED
+    mode: Gpio::PinOutput
+    initial: off
+}
+
+gpioPin Relay {
+    pin: SaturnM7::PA0
+    mode: Gpio::PinOutput
+    outputType: Gpio::OutputOpenDrain
+    activeLow: on
+    initial: off
+}
