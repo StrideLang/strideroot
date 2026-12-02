@@ -62,6 +62,21 @@ typeClass _PinModes {
 	types: [PinInput, PinOutput, PinFunction, PinAnalog, PinDisabled]
 }
 
+# ---- Function select --------------------------------------------------------
+
+# A device whose pins have a function-select field (RP2040's FUNCSEL) maps
+# PinGpio to the code that gives the pin to the GPIO block. The compiler writes
+# that code for every pin it drives or reads as plain GPIO.
+
+constant PinGpio {
+	value: 0
+	meta: "The pin's function select gives it to the GPIO block"
+}
+
+typeClass _PinFunctions {
+	types: [PinGpio]
+}
+
 # ---- Output type ------------------------------------------------------------
 
 constant OutputPushPull {
