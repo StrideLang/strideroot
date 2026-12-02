@@ -18,7 +18,7 @@ module Rectify {
 		}
 	]
 	entities: [
-		signal Input { type: OutputPort.type domain: InputPort.domain },
+		signal Input { type: OutputPort.type domain: OutputPort.domain },
 		signal Output { type: OutputPort.type domain: OutputPort.domain }
 	]
 	streams: [
