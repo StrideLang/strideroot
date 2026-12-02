@@ -38,6 +38,7 @@ type _PeripheralType {
 	properties: [
 		typeProperty Ip { name: "ip" allowedTypes: _StringLiteral required: on meta: "Register-level design and version, e.g. 'stm32.usart.v1'. Drivers are written per ip." },
 		typeProperty Clock { name: "clock" allowedTypes: _Any default: none required: off meta: "The node of the device's clockTree that clocks it, e.g. Pclk1. Its frequency is the one baud rates and timer periods are computed from." },
+		typeProperty ClockNeeds { name: "clockNeeds" allowedTypes: constrainedList { allowed: [_Any] } default: [] required: off meta: "What it needs from its clock, as clockNeed entries (ClockTree.stride), checked when a build uses it: [clockNeed { min: 2000000 max: 50000000 }]" },
 		typeProperty ClockGate { name: "clockGate" allowedTypes: _Any default: none required: off meta: "The register bit that turns on its clock, set before it is used: { register: bit: } (STM32 RCC_APB1ENR USART2EN)" },
 		typeProperty Reset { name: "reset" allowedTypes: _Any default: none required: off meta: "Reset line: { register: bit: }" },
 		typeProperty AlsoAs { name: "alsoAs" allowedTypes: constrainedList { allowed: [_StringLiteral] } default: [] required: off meta: "Other kinds this instance can work as, e.g. ['i2s'] for a SPI that also does I2S" }

@@ -136,10 +136,27 @@ type _CrystalInputType {
 	properties: [
 		typeProperty Frequency { name: "frequency" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "The crystal or clock signal the board puts on the pins, in Hz. A device leaves it out; the board gives it." },
 		typeProperty Bypass { name: "bypass" allowedTypes: _SwitchLiteral default: off required: off meta: "on when the board drives the pin with a clock signal (an ST-LINK's MCO) instead of fitting a crystal" },
-		typeProperty BypassBit { name: "bypassBit" allowedTypes: _Any default: none required: off meta: "The bit that takes a clock signal instead of a crystal: { register: bit: } (STM32 HSEBYP)" }
+		typeProperty BypassBit { name: "bypassBit" allowedTypes: _Any default: none required: off meta: "The bit that takes a clock signal instead of a crystal: { register: bit: } (STM32 HSEBYP)" },
+		typeProperty Fitted { name: "fitted" allowedTypes: constrainedEntity { allowed: [_SwitchLiteral, _StringLiteral, _NoneLiteral] } default: none required: off meta: "Whether the board has it. off: nothing is there, so the node has no clock and anything run from it is an error. A string says what connects it ('SB17 and SB19 closed (UM2324)'), and a build that uses it warns with that text. Left out: fitted when the board gives a frequency." }
 	]
 	inherits: [_ClockNodeType]
 	meta: "Pins a board can put a crystal or a clock signal on (STM32 HSE, RP2040 XOSC). min and max are the frequencies the chip accepts."
+}
+
+# What a peripheral needs from its clock (Peripheral.stride, clockNeeds).
+# The build checks the needs of the peripherals it uses: the console, a
+# bus a board or program uses.
+type _ClockNeedType {
+	typeName: "clockNeed"
+	properties: [
+		typeProperty Min { name: "min" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "The lowest clock it works from, in Hz" },
+		typeProperty Max { name: "max" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "The highest clock it takes, in Hz" },
+		typeProperty Frequency { name: "frequency" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "The one frequency it needs, in Hz (USB: 48000000)" },
+		typeProperty Tolerance { name: "tolerance" allowedTypes: _IntLiteral default: 0 required: off meta: "How far from frequency it may be, in ppm (USB full speed: 2500)" },
+		typeProperty Why { name: "why" allowedTypes: _StringLiteral default: "" required: off meta: "Where the need comes from, quoted in the error: 'RM0090 I2C_CR2.FREQ: 2 to 50 MHz'" }
+	]
+	inherits: [_Base]
+	meta: "A limit on the frequency of a peripheral's clock node: clockNeed { min: 2000000 max: 50000000 why: 'RM0090 I2C_CR2.FREQ' }"
 }
 
 # Nodes with one input

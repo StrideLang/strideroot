@@ -9,6 +9,10 @@ package STM32F746GDiscovery
 
 import STM32F746NG
 
+# Checked on hardware (2026-12-02): PortableBlink blinks at its rate and
+# prints at 115200 baud with the clocks as shipped (HSI, PLL, over-drive).
+# Not yet checked: clocks run from the HSE crystal.
+
 hardwareBoard STM32F746GDiscovery {
     overlays: STM32F746NG
     pins: [

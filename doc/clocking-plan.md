@@ -30,12 +30,25 @@ Done:
 - the start sequence and its order checks;
 - the core clock from the tree on every platform;
 - pico-sdk fed from the tree;
-- supply rails, with limits and wait-state tables that depend on them.
+- supply rails, with limits and wait-state tables that depend on them;
+- whether a board's crystal is fitted (`fitted`, stage 1);
+- peripherals' needs from their clocks (`clockNeeds`), and one lookup for
+  a peripheral's clock (`peripheralClock`), which the STM32 console and I2C
+  ports use (part of stage 2);
+- crystal ranges on every device, and speed grades checked against the
+  datasheets. This corrected the ATmega2560 to 4.5 to 5.5 V only.
 
-Not yet run on hardware: the STM32 start sequences (F4, F7, G0) and the
-pico-sdk definitions. Stage 0 covers that.
+Checked on hardware (2026-12-02), with the clocks as shipped:
+STM32F4DISCOVERY, STM32F746G-DISCO, NUCLEO-G0B1RE, Raspberry Pi Pico 2 and
+Arduino Uno. Not yet checked:
+- the STM32 sequences that run from HSE;
+- Pico (RP2040), NUCLEO-F767ZI, Saturn M7 and the Mega.
 
 ## Stage 0: verify on hardware (before building more on it)
+
+**Done** for the boards above with their stock clocks. Their board files
+note it. Left: an HSE rig on each STM32 board (`CrystalF4` in
+`clocktree_tests.cpp` is one), and the boards not yet at hand.
 
 Flash PortableBlink (`stride flash ... -D Board::<Board>`) on each board we
 have. Check that:
@@ -60,6 +73,10 @@ that would have caught it.
 **Goal.** The rest of what a board says about its clocks can be checked:
 whether a crystal is really there, how accurate it is, and which clock pins
 it drives.
+
+**Done:** `fitted` (on, off, or a condition that warns), with tests on a
+made-up chip and on NUCLEO-G0B1RE, whose bridges were checked against
+UM2324. **Left:** `accuracy` and `externalClock`.
 
 **Schema** (`ClockTree.stride`, `crystalInput` and `oscillator`):
 
@@ -97,6 +114,23 @@ to live in a comment.
 
 **Goal.** Every peripheral gets its clock from a node, with checks for what
 its kind needs, and programs read frequencies as constants.
+
+**Done:**
+
+- `clockNeed { min: max: frequency: tolerance: why: }` records in a
+  peripheral instance's `clockNeeds`;
+- `peripheralClock(hw, tree, name)`, which checks those needs and the
+  conditions of crystals on the clock's path. The STM32 console and I2C ports
+  use it.
+- The F4 I2C blocks need 2 to 50 MHz.
+
+**Left:**
+
+- needs on a kind (the defaults the instance narrows);
+- the uart's baud checks as data;
+- `kernelClock`, the `multiplier` node and the timer clocks;
+- `PlatformClocks` constants;
+- peripheral clocks on RP2 and AVR.
 
 **Schema.**
 

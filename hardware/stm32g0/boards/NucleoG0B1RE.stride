@@ -20,6 +20,10 @@ package NucleoG0B1RE
 import Gpio
 import STM32G0B1RE
 
+# Checked on hardware (2026-12-02): PortableBlink blinks at its rate and
+# prints at 115200 baud with the clocks as shipped (HSI16 and the PLL; HSE
+# is never started).
+
 hardwareBoard NucleoG0B1RE {
     overlays: STM32G0B1RE
     pins: [
@@ -121,14 +125,17 @@ hardwareBoard NucleoG0B1RE {
         pin VCP_TX { port: GPIOA bit: 2 },
         pin VCP_RX { port: GPIOA bit: 3 }
     ]
-    # The ST-LINK's 8 MHz MCO output can feed PF0 (OSC_IN) through a solder
-    # bridge; no HSE crystal is fitted, so HSE runs bypassed. Check UM2324's
-    # solder bridge table before a project sets clockSettings: [clockSetting
-    # PllSource { select: Hse }, clockSetting MainPll { multiplier: 16 }]:
-    # with nothing on PF0 the runtime waits for HSE forever. The default
-    # clocks run from HSI16 and never start HSE.
+    # The ST-LINK's 8 MHz MCO output can feed PF0 (OSC_IN), so HSE runs
+    # bypassed; X3 is not fitted. As shipped, PF0 and PF1 are GPIOs: the MCO
+    # reaches PF0 only with SB17 closed and SB25 and SB27 open (UM2324 rev 5,
+    # 6.7.2), so a build whose clocks use HSE warns with that condition. With
+    # nothing on PF0 the runtime waits for HSE forever. The default clocks run
+    # from HSI16 and never start HSE.
     clockTree: [
-        crystalInput Hse { frequency: 8000000 bypass: on }
+        crystalInput Hse {
+            frequency: 8000000 bypass: on
+            fitted: "SB17 is closed and SB25 and SB27 are open (UM2324 6.7.2)"
+        }
     ]
     # USART2 on PA2/PA3 (alternate function 1), the ST-LINK's USB serial port.
     console: {

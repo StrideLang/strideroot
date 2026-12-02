@@ -25,7 +25,10 @@ device RP2350 {
     # fractional dividers, and the regulator voltage faster clocks need.
     coreClock: ClkSys
     clockTree: [
-        crystalInput Xosc { },
+        # pico-sdk (hardware_xosc/xosc.c) accepts 1 to 50 MHz on XIN, and
+        # notes that a crystal's maximum is lower; the datasheet's crystal
+        # limit is not entered yet.
+        crystalInput Xosc { min: 1000000 max: 50000000 },
         pll PllSys {
             input: Xosc
             refDivider: clockField { min: 1 max: 63 }

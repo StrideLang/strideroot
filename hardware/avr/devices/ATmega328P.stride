@@ -20,8 +20,10 @@ device ATmega328P {
     # yet, so the settings say what Arduino boards' fuses do: the crystal,
     # divided by 1. The board gives the crystal, and F_CPU is the tree's
     # core clock, so a board with another crystal needs no other change. The
-    # device alone has no core clock. The crystal oscillator takes 0.4 to 20 MHz.
-    # Supply (datasheet, "Speed Grades"): 1.8 to 5.5 V, 4 MHz up to 2.7 V,
+    # device alone has no core clock. The crystal oscillator takes 0.4 to 16
+    # MHz (low power) or 0.4 to 20 MHz (full swing): datasheet 42735, tables
+    # 13-3 and 13-5.
+    # Supply (datasheet 42735, "Speed Grade"): 1.8 to 5.5 V, 4 MHz up to 2.7 V,
     # 10 MHz up to 4.5 V, 20 MHz above. The datasheet allows a straight line
     # between those points; these steps are the safe side of it.
     supplies: { vdd: 5000 }

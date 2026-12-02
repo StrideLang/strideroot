@@ -49,7 +49,8 @@ hardwareBoard NucleoF767ZI {
         pin VCP_RX { port: GPIOD bit: 9 }
     ]
     # The ST-LINK's 8 MHz MCO output, an external clock signal rather than a
-    # crystal, so HSE runs bypassed. The chip runs from its internal
+    # crystal, so HSE runs bypassed. It is connected as shipped (UM1974,
+    # "HSE clock": MCO from ST-LINK is the default). The chip runs from its internal
     # oscillator unless a project sets clockSettings: [clockSetting PllSource
     # { select: Hse }, clockSetting MainPll { refDivider: 8 }].
     clockTree: [

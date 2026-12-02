@@ -96,7 +96,7 @@ clockSettings: [
 | Kind | What it is | Its data | Its setting |
 |---|---|---|---|
 | `oscillator` | Fixed source inside the chip | `frequency` | `enable` |
-| `crystalInput` | Pins for a crystal or a clock signal | `min`, `max`, `bypassBit`; the board gives `frequency` and `bypass` | `enable` |
+| `crystalInput` | Pins for a crystal or a clock signal | `min`, `max`, `bypassBit`; the board gives `frequency`, `bypass` and `fitted` | `enable` |
 | `pll` | input / refDivider × multiplier | `input`, `refDivider`, `multiplier`, `vcoIn`, `vcoOut` | `refDivider`, `multiplier`, `enable` |
 | `divider` | Prescaler or PLL output divider | `input`, `divide` | `divide`, `enable` |
 | `mux` | Picks one input | `inputs`, `selectField`, `statusField` | `select`, `enable` |
@@ -122,6 +122,12 @@ The rules:
   key.
   - A board gives its crystal: `clockTree: [crystalInput Hse { frequency:
     8000000 bypass: on }]`.
+  - A board says whether it is there with `fitted`. `off` means nothing is
+    on the pins, so the node has no clock and anything run from it is an
+    error. A string is the condition for it to be connected, and a build
+    whose clocks come through it warns with that text. NUCLEO-G0B1RE gets
+    the ST-LINK's MCO on PF0 only after changing solder bridges:
+    `fitted: "SB17 is closed and SB25 and SB27 are open (UM2324 6.7.2)"`.
   - A project changes a factor: `clockSettings: [clockSetting MainPll {
     multiplier: 400 }]`.
   - Settings can't be a record keyed by node name, because record keys must
@@ -303,6 +309,23 @@ On the settings:
 - the tree has no loop;
 - the core clock has a clock, is a whole number of Hz, and equals `clock`.
 
+On the board:
+
+- its supplies are within the chip's `supplyLimits`, and each node is within
+  its rating for that voltage (see Supplies);
+- its crystal is within the device's `min` and `max` for that input;
+- a crystal that is `fitted: off` gives no clock. When the core clock runs
+  through a crystal fitted on a condition, the build warns with that
+  condition: "stride: warning: CrystalOnG0: Hse is used, and this board has
+  it only when SB17 is closed ...".
+
+On each peripheral a build uses (the console, an I2C port), through
+`peripheralClock()`:
+
+- its `clock` names a node that has a clock;
+- that clock meets the peripheral's `clockNeeds`;
+- a crystal fitted on a condition on its path is a warning, as for the core.
+
 On the sequence as a whole, which is what makes it safe to run on any
 chip:
 
@@ -351,7 +374,9 @@ no frequency ...".
   dividers in a row, clk_ref, clk_sys and clk_peri. pico-sdk starts them
   from `sdkDefine` steps.
 - **ATmega328P and ATmega2560:** the RC oscillators, the crystal, the CKSEL
-  mux and the CLKPR divider. Nothing sets them at run time, since the fuses
+  mux and the CLKPR divider. Their speed grades and crystal ranges come from
+  the datasheets (42735 and 2549Q). The ATmega2560 runs only at 4.5 to 5.5
+  V; the 8 MHz grade at 2.7 V is the 640/1280/1281's. Nothing sets them at run time, since the fuses
   choose the source and CLKPR stays at its reset value. Only the frequency
   is used, as `F_CPU`.
 
@@ -361,13 +386,34 @@ A peripheral names the node that clocks it: `uart USART2 @ 0x40004400 {
 clock: Pclk1 ... }`. The console's baud rate comes from that node's
 frequency, and a name that isn't in the tree is an error.
 
+A peripheral also says what it needs from that clock, as `clockNeed`
+records:
+
+```stride
+i2c I2C1 @ 0x40005400 {
+    ip: "stm32.i2c.v1" clock: Pclk1
+    clockNeeds: [clockNeed { min: 2000000 max: 50000000 why: "RM0090 I2C_CR2.FREQ: 2 to 50 MHz" }]
+}
+usb Usb @ 0x3000 { clock: Pll clockNeeds: [clockNeed { frequency: 48000000 tolerance: 2500 why: "USB full speed" }] }
+```
+
+`min` and `max` are in Hz, and `tolerance` is in ppm around `frequency`.
+`why` is quoted in the error. The needs are checked only for peripherals a
+build uses, because a project may clock the bus too fast for an I2C block
+it never uses. Backends ask `peripheralClock(hw, tree, "I2C1")` for the
+node, its frequency, and any warnings. The STM32 console and I2C ports
+already do. The F4's I2C blocks carry their 2 to 50 MHz need this way.
+
 Still to come:
 
-- **Each kind's needs**, checked like limits:
-  - a uart: clock ≥ 16 × baud, with the baud error under a limit;
-  - USB: 48 MHz ± 0.25%;
-  - an ADC: a maximum clock;
+- **Needs that depend on the program:**
+  - a uart's clock ≥ 16 × baud, with the baud error under a limit (the
+    console checks the 16× today in C++);
   - I2S: a master clock that is a multiple of the sample rate.
+- **Needs on every kind, not just on instances:** the USB kind always needs
+  48 MHz. Today each instance lists its needs.
+- **Clock accuracy:** `accuracy` in ppm on oscillators and crystals, carried
+  down the tree, so USB from HSI is caught.
 - **Kernel clocks:** a peripheral with its own clock mux (G0 USART1SEL, the
   H7 kernel clocks) names that mux.
 - **Timer clocks:** a `multiplier` node for the STM32 rule that APB timers

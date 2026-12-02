@@ -207,9 +207,9 @@ device STM32F4xx {
         spi SPI1 @ 0x40013000 { ip: "stm32.spi.v1" clock: Pclk2 clockGate: { register: 0x40023844 bit: 12 } },
         spi SPI2 @ 0x40003800 { ip: "stm32.spi.v1" clock: Pclk1 clockGate: { register: 0x40023840 bit: 14 } alsoAs: ["i2s"] },
         spi SPI3 @ 0x40003C00 { ip: "stm32.spi.v1" clock: Pclk1 clockGate: { register: 0x40023840 bit: 15 } alsoAs: ["i2s"] },
-        i2c I2C1 @ 0x40005400 { ip: "stm32.i2c.v1" clock: Pclk1 clockGate: { register: 0x40023840 bit: 21 } },
-        i2c I2C2 @ 0x40005800 { ip: "stm32.i2c.v1" clock: Pclk1 clockGate: { register: 0x40023840 bit: 22 } },
-        i2c I2C3 @ 0x40005C00 { ip: "stm32.i2c.v1" clock: Pclk1 clockGate: { register: 0x40023840 bit: 23 } },
+        i2c I2C1 @ 0x40005400 { ip: "stm32.i2c.v1" clock: Pclk1 clockNeeds: [clockNeed { min: 2000000 max: 50000000 why: "RM0090 I2C_CR2.FREQ: 2 to 50 MHz" }] clockGate: { register: 0x40023840 bit: 21 } },
+        i2c I2C2 @ 0x40005800 { ip: "stm32.i2c.v1" clock: Pclk1 clockNeeds: [clockNeed { min: 2000000 max: 50000000 why: "RM0090 I2C_CR2.FREQ: 2 to 50 MHz" }] clockGate: { register: 0x40023840 bit: 22 } },
+        i2c I2C3 @ 0x40005C00 { ip: "stm32.i2c.v1" clock: Pclk1 clockNeeds: [clockNeed { min: 2000000 max: 50000000 why: "RM0090 I2C_CR2.FREQ: 2 to 50 MHz" }] clockGate: { register: 0x40023840 bit: 23 } },
         # The ADC of the F2, F4 and F7. Every F4 has ADC1; the F405/F407 add
         # ADC2, ADC3 and the DAC.
         adc ADC1 @ 0x40012000 { ip: "stm32.adc.v2" clock: Pclk2 clockGate: { register: 0x40023844 bit: 8 } channels: 19 }
