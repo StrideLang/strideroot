@@ -96,7 +96,8 @@ clockSettings: [
 | Kind | What it is | Its data | Its setting |
 |---|---|---|---|
 | `oscillator` | Fixed source inside the chip | `frequency` | `enable` |
-| `crystalInput` | Pins for a crystal or a clock signal | `min`, `max`, `bypassBit`; the board gives `frequency`, `bypass` and `fitted` | `enable` |
+| `crystalInput` | Pins for a crystal or a clock signal | `min`, `max`, `bypassBit`; the board gives `frequency`, `bypass`, `fitted` and `accuracy` | `enable` |
+| `externalClock` | A pin a board drives with a clock that feeds the tree directly (I2S_CKIN, a codec's MCLK) | `min`, `max`, `pin`; the board gives `frequency`, `fitted` and `accuracy` | `enable` |
 | `pll` | input / refDivider × multiplier | `input`, `refDivider`, `multiplier`, `vcoIn`, `vcoOut` | `refDivider`, `multiplier`, `enable` |
 | `divider` | Prescaler or PLL output divider | `input`, `divide` | `divide`, `enable` |
 | `mux` | Picks one input | `inputs`, `selectField`, `statusField` | `select`, `enable` |
@@ -128,6 +129,11 @@ The rules:
     whose clocks come through it warns with that text. NUCLEO-G0B1RE gets
     the ST-LINK's MCO on PF0 only after changing solder bridges:
     `fitted: "SB17 is closed and SB25 and SB27 are open (UM2324 6.7.2)"`.
+  - **Accuracy:** a source can give its `accuracy` in ppm: the device for
+    its RC oscillators (STM32F4 HSI: 80000, from -8% to +4.5% over
+    temperature), and the board for its crystal. Every node takes the
+    accuracy of the source it runs from, through PLLs, dividers and the input
+    each mux selects (`ClockNode::accuracyPpm`).
   - A project changes a factor: `clockSettings: [clockSetting MainPll {
     multiplier: 400 }]`.
   - Settings can't be a record keyed by node name, because record keys must
@@ -398,6 +404,10 @@ usb Usb @ 0x3000 { clock: Pll clockNeeds: [clockNeed { frequency: 48000000 toler
 ```
 
 `min` and `max` are in Hz, and `tolerance` is in ppm around `frequency`.
+The tolerance has to cover both how far the settings put the clock from
+`frequency` and the source's accuracy, so USB from an RC oscillator is an
+error. When the source's accuracy isn't given, the build warns that the
+tolerance can't be checked.
 `why` is quoted in the error. The needs are checked only for peripherals a
 build uses, because a project may clock the bus too fast for an I2C block
 it never uses. Backends ask `peripheralClock(hw, tree, "I2C1")` for the
@@ -412,8 +422,8 @@ Still to come:
   - I2S: a master clock that is a multiple of the sample rate.
 - **Needs on every kind, not just on instances:** the USB kind always needs
   48 MHz. Today each instance lists its needs.
-- **Clock accuracy:** `accuracy` in ppm on oscillators and crystals, carried
-  down the tree, so USB from HSI is caught.
+- **Crystal accuracy on boards:** no board gives its crystal's ppm yet.
+  The user manuals name the parts, but not their tolerance.
 - **Kernel clocks:** a peripheral with its own clock mux (G0 USART1SEL, the
   H7 kernel clocks) names that mux.
 - **Timer clocks:** a `multiplier` node for the STM32 rule that APB timers

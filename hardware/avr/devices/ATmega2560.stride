@@ -31,7 +31,9 @@ device ATmega2560 {
     supplyLimits: { vdd: { min: 4500 max: 5500 } }
     coreClock: Clkpr
     clockTree: [
-        oscillator Rc8 { frequency: 8000000 },
+        # Factory calibration +/-10% at 3 V and 25 C (datasheet, "Calibration
+        # Accuracy of Internal RC Oscillator"); more away from those.
+        oscillator Rc8 { frequency: 8000000 accuracy: 100000 },
         oscillator Rc128k { frequency: 128000 },
         crystalInput Xtal { min: 400000 max: 16000000 },
         mux SystemClock { inputs: [Rc8, Rc128k, Xtal] },

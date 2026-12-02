@@ -34,7 +34,9 @@ device STM32F4xx {
     supplyLimits: { vdd: { min: 1800 max: 3600 } }
     coreClock: Hclk
     clockTree: [
-        oscillator Hsi { frequency: 16000000 },
+        # ACCHSI -8% to +4.5% over -40 to 105 C (STM32F407 datasheet,
+        # "HSI oscillator characteristics"): too loose for USB.
+        oscillator Hsi { frequency: 16000000 accuracy: 80000 },
         crystalInput Hse {
             min: 4000000 max: 26000000
             enableBit: { register: 0x40023800 bit: 16 }

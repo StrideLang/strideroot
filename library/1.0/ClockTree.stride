@@ -125,7 +125,8 @@ type _WaitStateTableType {
 type _OscillatorType {
 	typeName: "oscillator"
 	properties: [
-		typeProperty Frequency { name: "frequency" allowedTypes: _IntLiteral required: on meta: "Its frequency in Hz" }
+		typeProperty Frequency { name: "frequency" allowedTypes: _IntLiteral required: on meta: "Its frequency in Hz" },
+		typeProperty Accuracy { name: "accuracy" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "How far from frequency it may be over the chip's operating range, in ppm, from the datasheet (HSI16 +/-1% is 10000)" }
 	]
 	inherits: [_ClockNodeType]
 	meta: "A clock source inside the chip with a fixed frequency (STM32 HSI, AVR's 8 MHz RC oscillator)"
@@ -137,6 +138,7 @@ type _CrystalInputType {
 		typeProperty Frequency { name: "frequency" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "The crystal or clock signal the board puts on the pins, in Hz. A device leaves it out; the board gives it." },
 		typeProperty Bypass { name: "bypass" allowedTypes: _SwitchLiteral default: off required: off meta: "on when the board drives the pin with a clock signal (an ST-LINK's MCO) instead of fitting a crystal" },
 		typeProperty BypassBit { name: "bypassBit" allowedTypes: _Any default: none required: off meta: "The bit that takes a clock signal instead of a crystal: { register: bit: } (STM32 HSEBYP)" },
+		typeProperty Accuracy { name: "accuracy" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "The crystal's or clock signal's accuracy in ppm (tolerance plus stability), from the board's parts list" },
 		typeProperty Fitted { name: "fitted" allowedTypes: constrainedEntity { allowed: [_SwitchLiteral, _StringLiteral, _NoneLiteral] } default: none required: off meta: "Whether the board has it. off: nothing is there, so the node has no clock and anything run from it is an error. A string says what connects it ('SB17 and SB19 closed (UM2324)'), and a build that uses it warns with that text. Left out: fitted when the board gives a frequency." }
 	]
 	inherits: [_ClockNodeType]
@@ -157,6 +159,18 @@ type _ClockNeedType {
 	]
 	inherits: [_Base]
 	meta: "A limit on the frequency of a peripheral's clock node: clockNeed { min: 2000000 max: 50000000 why: 'RM0090 I2C_CR2.FREQ' }"
+}
+
+type _ExternalClockType {
+	typeName: "externalClock"
+	properties: [
+		typeProperty Frequency { name: "frequency" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "The clock the board drives on the pin, in Hz. A device leaves it out; the board gives it." },
+		typeProperty Pin { name: "pin" allowedTypes: _Any default: none required: off meta: "The pin it comes in on, by its device name ('PC9'), when it is a fixed pin" },
+		typeProperty Accuracy { name: "accuracy" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "The clock's accuracy in ppm" },
+		typeProperty Fitted { name: "fitted" allowedTypes: constrainedEntity { allowed: [_SwitchLiteral, _StringLiteral, _NoneLiteral] } default: none required: off meta: "As on crystalInput: off when nothing drives the pin, or the condition for it to be connected" }
+	]
+	inherits: [_ClockNodeType]
+	meta: "A pin a board can drive with a clock that feeds the tree directly, not through an oscillator (STM32 I2S_CKIN, an audio codec's MCLK out, another chip's MCO). min and max are what the chip accepts."
 }
 
 # Nodes with one input

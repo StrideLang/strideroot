@@ -31,7 +31,8 @@ Done:
 - the core clock from the tree on every platform;
 - pico-sdk fed from the tree;
 - supply rails, with limits and wait-state tables that depend on them;
-- whether a board's crystal is fitted (`fitted`, stage 1);
+- whether a board's crystal is fitted (`fitted`), clock accuracy, and
+  `externalClock` nodes (stage 1);
 - peripherals' needs from their clocks (`clockNeeds`), and one lookup for
   a peripheral's clock (`peripheralClock`), which the STM32 console and I2C
   ports use (part of stage 2);
@@ -74,9 +75,22 @@ that would have caught it.
 whether a crystal is really there, how accurate it is, and which clock pins
 it drives.
 
-**Done:** `fitted` (on, off, or a condition that warns), with tests on a
-made-up chip and on NUCLEO-G0B1RE, whose bridges were checked against
-UM2324. **Left:** `accuracy` and `externalClock`.
+**Done:**
+
+- `fitted` (on, off, or a condition that warns), with tests on a made-up
+  chip and on NUCLEO-G0B1RE, whose bridges were checked against UM2324;
+- `accuracy` on sources, carried down the tree and counted in `clockNeed`
+  tolerances;
+- `externalClock` nodes;
+- the RC oscillators' accuracy from the datasheets: STM32F4/F7 HSI 80000
+  ppm, G0 HSI16 28500 ppm, AVR 8 MHz RC 100000 ppm.
+
+**Left:**
+
+- the boards' crystal ppm, which needs the crystals' own datasheets (Pico
+  2: Abracon ABM8-272-T3);
+- `externalClock` entries in devices that have such pins (STM32F4
+  I2S_CKIN), when a peripheral uses them.
 
 **Schema** (`ClockTree.stride`, `crystalInput` and `oscillator`):
 

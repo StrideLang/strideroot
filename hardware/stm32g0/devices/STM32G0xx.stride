@@ -41,7 +41,9 @@ device STM32G0xx {
     supplyLimits: { vdd: { min: 1700 max: 3600 } }
     coreClock: Hclk
     clockTree: [
-        oscillator Hsi16 { frequency: 16000000 },
+        # STM32G0B1 datasheet table 44: 15.88 to 16.08 MHz at 30 C (-0.75%),
+        # -2% to +1.5% drift over -40 to 125 C and 0.1% over VDD: 2.85%.
+        oscillator Hsi16 { frequency: 16000000 accuracy: 28500 },
         oscillator Lsi { frequency: 32000 },
         crystalInput Hse {
             min: 4000000 max: 48000000

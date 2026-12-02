@@ -9,6 +9,8 @@ package RaspberryPiPico2
 
 import RP2350
 
+# The crystal is an Abracon ABM8-272-T3 (Pico 2 datasheet); its accuracy
+# is not entered yet.
 # Checked on hardware (2026-12-02): PortableBlink blinks at its rate and
 # prints, with pico-sdk's clocks set from the tree's definitions.
 
