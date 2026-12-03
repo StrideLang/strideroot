@@ -1,0 +1,64 @@
+# Sequencer.stride
+#
+# Constants for configuring `sequencer` entities.
+
+package Sequencer
+
+# Time interpretation modes (timeMode)
+constant Delta {
+	value: 0
+	meta: "Each entry in times is the wait duration before that event."
+}
+
+constant Absolute {
+	value: 1
+	meta: "Each entry in times is the timestamp from sequence start."
+}
+
+# Time unit modes (timeUnit)
+constant Seconds {
+	value: 0
+	meta: "Event times are in seconds (requires a rated domain or clock)."
+}
+
+constant Ticks {
+	value: 1
+	meta: "Event times are in integer domain ticks (no domain rate required)."
+}
+
+# Backend implementations (backend)
+constant Tick {
+	value: 0
+	meta: "Evaluates events inside the sequencer's ticked domain."
+}
+
+constant Timer {
+	value: 1
+	meta: "Event-driven one-shot timer backend (planned Phase 2)."
+}
+
+constant Trigger {
+	value: 2
+	meta: "External trigger-stepped backend (planned)."
+}
+
+constant Dma {
+	value: 3
+	meta: "Hardware DMA-paced backend (planned)."
+}
+
+constant Pio {
+	value: 4
+	meta: "Hardware PIO-paced backend (planned)."
+}
+
+constant Rtos {
+	value: 5
+	meta: "RTOS sleep-until task backend (planned)."
+}
+
+# Loop modes (loopTime)
+constant LoopAuto {
+	value: -1
+	meta: "Wrap immediately back to index 0 after the final event."
+}

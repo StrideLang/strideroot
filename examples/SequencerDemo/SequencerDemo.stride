@@ -1,0 +1,61 @@
+# SequencerDemo
+#
+# Demonstrates a multi-parameter delta-timed MIDI-style sequencer with
+# simultaneous zero-delay chord bursting, phase-aligned loopTime, and
+# mutable Buffer::ModeTable support.
+
+use JIT version 1.0
+
+import Strings
+
+_domainDefinition SeqDomain {
+    framework: _JitFramework
+    rate: 1000
+    outputs: [
+        signal LastNote { domain: SeqDomain type: Int default: 0 }
+        signal LastVelocity { domain: SeqDomain type: Real default: 0.0 }
+        signal NoteSum { domain: SeqDomain type: Real default: 0.0 }
+        signal BurstCountOut { domain: SeqDomain type: Int default: 0 }
+    ]
+    domainFunctionCode: ''
+}
+
+# Delta times in seconds: notes 1 and 2 fire together as a chord (delta = 0.0)
+constant EventTimes[4] { value: [0.0, 0.25, 0.0, 0.25] type: Real }
+constant Notes[4]      { value: [60, 64, 67, 72]        type: Int }
+constant Velocities[4] { value: [0.8, 0.7, 0.9, 0.5]    type: Real }
+
+module CombineNote {
+    ports: [
+        mainInputPort InPort { entity: In }
+        mainOutputPort OutPort { entity: Out }
+    ]
+    entities: [
+        signal In[2] { domain: OutPort.domain type: Real }
+        signal Out { domain: OutPort.domain type: Real }
+    ]
+    streams: [
+        In[0] + In[1] >> Out;
+    ]
+}
+
+sequencer MidiSeq {
+    domain: SeqDomain
+    times: EventTimes
+    parameters: [Notes, Velocities]
+    timeMode: Sequencer::Delta
+    timeUnit: Sequencer::Seconds
+    backend: Sequencer::Tick
+    loopTime: 1.0
+    onEvent: [
+        MidiSeq.params[0] >> LastNote;
+        MidiSeq.params[1] >> LastVelocity;
+        MidiSeq.params >> CombineNote() >> NoteSum;
+        [ "event {} -> note={} vel={} burst={}", MidiSeq.index, MidiSeq.params[0], MidiSeq.params[1], MidiSeq.burstCount ] >> Format() >> Line;
+        Line >> PrintLn();
+    ]
+}
+
+string Line { domain: SeqDomain maxSize: 64 }
+
+MidiSeq.burstCount >> BurstCountOut;

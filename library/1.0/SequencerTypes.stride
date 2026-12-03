@@ -1,0 +1,238 @@
+# SequencerTypes.stride
+#
+# Schema definition for the `sequencer` entity type.
+
+type _SequencerType {
+	typeName: "sequencer"
+	properties: [
+		typeProperty Times {
+			name: "times"
+			allowedTypes: constrainedEntity { allowed: [_Constant, _Buffer, _Signal, _List, _Entity] }
+			required: on
+			meta: "1D table or list of event times (in seconds or ticks depending on timeUnit)."
+		},
+		typeProperty Parameters {
+			name: "parameters"
+			allowedTypes: constrainedList { allowed: [_Constant, _Buffer, _Signal, _List, _Entity] }
+			default: []
+			required: off
+			meta: "List of parameter tables/lists, each having the same size as times."
+		},
+		typeProperty Length {
+			name: "length"
+			allowedTypes: constrainedEntity { allowed: [_IntLiteral, _Signal, _Constant, _MemberAccess, _NoneLiteral] }
+			default: none
+			required: off
+			meta: "Active event count (<= times.size), useful for variable-length sequences in fixed-capacity tables."
+		},
+		typeProperty TimeMode {
+			name: "timeMode"
+			allowedTypes: constrainedEntity { allowed: [_IntLiteral, _Constant] }
+			default: 0
+			required: off
+			meta: "Sequencer::Delta (0) or Sequencer::Absolute (1)."
+		},
+		typeProperty TimeUnit {
+			name: "timeUnit"
+			allowedTypes: constrainedEntity { allowed: [_IntLiteral, _Constant] }
+			default: 0
+			required: off
+			meta: "Sequencer::Seconds (0) or Sequencer::Ticks (1)."
+		},
+		typeProperty Backend {
+			name: "backend"
+			allowedTypes: constrainedEntity { allowed: [_IntLiteral, _Constant] }
+			default: 0
+			required: off
+			meta: "Sequencer::Tick (0) or Sequencer::Timer (1)."
+		},
+		typeProperty OnEvent {
+			name: "onEvent"
+			allowedTypes: constrainedList { allowed: [_StreamType] }
+			required: on
+			meta: "Stream expressions executed when a sequenced event fires."
+		},
+		typeProperty Entities {
+			name: "entities"
+			allowedTypes: constrainedList { allowed: [_Streamable, _Constant, _Reaction, _Module] }
+			default: []
+			required: off
+			meta: "Local helper entities available to onEvent streams."
+		},
+		typeProperty AutoStart {
+			name: "autoStart"
+			allowedTypes: _SwitchLiteral
+			default: on
+			required: off
+			meta: "If on, the sequencer starts running immediately when its domain starts."
+		},
+		typeProperty LoopTime {
+			name: "loopTime"
+			allowedTypes: constrainedEntity { allowed: [_RealLiteral, _IntLiteral, _Constant, _Signal, _MemberAccess, _NoneLiteral] }
+			default: none
+			required: off
+			meta: "Cycle duration for looping (none = one-shot, Sequencer::LoopAuto = wrap after last event, > 0 = phase-aligned fixed cycle duration)."
+		},
+		typeProperty RepeatCount {
+			name: "repeatCount"
+			allowedTypes: constrainedEntity { allowed: [_IntLiteral, _Constant, _Signal, _NoneLiteral] }
+			default: none
+			required: off
+			meta: "Optional finite number of sequence repetitions before stopping."
+		},
+		typeProperty Start {
+			name: "start"
+			allowedTypes: constrainedEntity { allowed: [_Trigger, _Switch, _NoneLiteral] }
+			default: none
+			required: off
+			meta: "Trigger or switch that starts/resumes playback."
+		},
+		typeProperty Stop {
+			name: "stop"
+			allowedTypes: constrainedEntity { allowed: [_Trigger, _Switch, _NoneLiteral] }
+			default: none
+			required: off
+			meta: "Trigger or switch that pauses/stops playback."
+		},
+		typeProperty Step {
+			name: "step"
+			allowedTypes: constrainedEntity { allowed: [_Trigger, _Switch, _NoneLiteral] }
+			default: none
+			required: off
+			meta: "External step trigger/switch used when backend is Sequencer::Trigger."
+		},
+		typeProperty RateScale {
+			name: "rateScale"
+			allowedTypes: constrainedEntity { allowed: [_RealLiteral, _IntLiteral, _Signal, _Constant, _MemberAccess] }
+			default: 1.0
+			required: off
+			meta: "Tempo/speed multiplier applied when timeUnit is Sequencer::Seconds."
+		},
+		typeProperty MaxEventsPerTick {
+			name: "maxEventsPerTick"
+			allowedTypes: constrainedEntity { allowed: [_IntLiteral, _Constant, _Signal, _NoneLiteral] }
+			default: none
+			required: off
+			meta: "Optional cap on how many events can fire in a single tick (defers excess due events to the next tick)."
+		},
+		typeProperty Debug {
+			name: "debug"
+			allowedTypes: _SwitchLiteral
+			default: off
+			required: off
+			meta: "If on, enables timing error telemetry and DebugPrint diagnostics."
+		},
+		typeProperty Telemetry {
+			name: "telemetry"
+			allowedTypes: _SwitchLiteral
+			default: off
+			required: off
+			meta: "If on, keeps status and timing outputs allocated and updated in release builds."
+		},
+		typeProperty Clock {
+			name: "clock"
+			allowedTypes: constrainedEntity { allowed: [_Signal, _MemberAccess, _Callable, _Entity, _NoneLiteral] }
+			default: none
+			required: off
+			meta: "Optional generic timestamp source (signal, member, or zero-arg callable) for wall-clock verification."
+		},
+		typeProperty Running {
+			name: "running"
+			allowedTypes: _NoneLiteral
+			default: none
+			required: off
+			writeable: off
+			meta: "Read-only switch indicating whether the sequencer is currently running."
+		},
+		typeProperty Done {
+			name: "done"
+			allowedTypes: _NoneLiteral
+			default: none
+			required: off
+			writeable: off
+			meta: "Read-only trigger that fires for one tick when the sequence reaches its end."
+		},
+		typeProperty Index {
+			name: "index"
+			allowedTypes: _NoneLiteral
+			default: none
+			required: off
+			writeable: off
+			meta: "Read-only Int signal holding the current event index."
+		},
+		typeProperty Time {
+			name: "time"
+			allowedTypes: _NoneLiteral
+			default: none
+			required: off
+			writeable: off
+			meta: "Read-only signal holding the scheduled time of the current event."
+		},
+		typeProperty NextDelay {
+			name: "nextDelay"
+			allowedTypes: _NoneLiteral
+			default: none
+			required: off
+			writeable: off
+			meta: "Read-only signal holding remaining time/ticks until the next scheduled event."
+		},
+		typeProperty Params {
+			name: "params"
+			allowedTypes: _NoneLiteral
+			default: none
+			required: off
+			writeable: off
+			meta: "Read-only list of parameter values for the current event."
+		},
+		typeProperty TimingError {
+			name: "timingError"
+			allowedTypes: _NoneLiteral
+			default: none
+			required: off
+			writeable: off
+			meta: "Read-only quantization timing error of the most recent event."
+		},
+		typeProperty MaxTimingError {
+			name: "maxTimingError"
+			allowedTypes: _NoneLiteral
+			default: none
+			required: off
+			writeable: off
+			meta: "Read-only maximum quantization timing error observed."
+		},
+		typeProperty ClockError {
+			name: "clockError"
+			allowedTypes: _NoneLiteral
+			default: none
+			required: off
+			writeable: off
+			meta: "Read-only wall-clock timing error when clock is provided."
+		},
+		typeProperty MaxClockError {
+			name: "maxClockError"
+			allowedTypes: _NoneLiteral
+			default: none
+			required: off
+			writeable: off
+			meta: "Read-only maximum wall-clock timing error observed when clock is provided."
+		},
+		typeProperty BurstCount {
+			name: "burstCount"
+			allowedTypes: _NoneLiteral
+			default: none
+			required: off
+			writeable: off
+			meta: "Read-only Int signal holding the number of events fired in the current tick."
+		},
+		typeProperty BurstOverflow {
+			name: "burstOverflow"
+			allowedTypes: _NoneLiteral
+			default: none
+			required: off
+			writeable: off
+			meta: "Read-only switch that is on for ticks where maxEventsPerTick capped a burst while more events were due."
+		}
+	]
+	inherits: [_DomainMember, _Resetable]
+	meta: "Deterministic table-driven event sequencer supporting delta/absolute timing, tick/second units, and stream-based actions."
+}
