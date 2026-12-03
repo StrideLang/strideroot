@@ -173,14 +173,15 @@ void __stride_avr_pin_mode(int16_t pin, int16_t mode) {
 }
 
 /* value is a Stride Switch: only its lowest bit is meaningful. */
-void __stride_avr_pin_write(int16_t pin, uint8_t value) {
+// value is a Switch: a C bool, passed zero-extended
+void __stride_avr_pin_write(int16_t pin, bool value) {
   if (pin < 0 || pin >= STRIDE_PIN_COUNT) {
     return;
   }
   uint8_t mask = (uint8_t)(1u << s_bits[pin]);
   uint8_t sreg = SREG;
   cli();
-  if (value & 1) {
+  if (value) {
     REG8(s_outputRegs[pin]) |= mask;
   } else {
     REG8(s_outputRegs[pin]) &= (uint8_t)~mask;
