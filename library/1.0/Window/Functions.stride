@@ -14,7 +14,7 @@ module Hann {
         },
         propertyInputPort SizePort {
             name: "size"
-            entity: Size
+            entity: Length
             meta: "Window size / length N"
         },
         mainOutputPort WeightPort {
@@ -29,7 +29,7 @@ module Hann {
             domain: WeightPort.domain
             rate: WeightPort.rate
         },
-        signal Size {
+        signal Length {
             type: WeightPort.type
             domain: WeightPort.domain
             default: 512.0
@@ -49,7 +49,7 @@ module Hann {
         }
     ]
     streams: [
-        (Math::TwoPi * Index) / (Size - 1.0) >> Theta;
+        (Math::TwoPi * Index) / (Length - 1.0) >> Theta;
         Theta >> Cos() >> CosTheta;
         0.5 * (1.0 - CosTheta) >> Weight;
     ]
@@ -66,7 +66,7 @@ module Hamming {
         },
         propertyInputPort SizePort {
             name: "size"
-            entity: Size
+            entity: Length
             meta: "Window size / length N"
         },
         mainOutputPort WeightPort {
@@ -81,7 +81,7 @@ module Hamming {
             domain: WeightPort.domain
             rate: WeightPort.rate
         },
-        signal Size {
+        signal Length {
             type: WeightPort.type
             domain: WeightPort.domain
             default: 512.0
@@ -101,7 +101,7 @@ module Hamming {
         }
     ]
     streams: [
-        (Math::TwoPi * Index) / (Size - 1.0) >> Theta;
+        (Math::TwoPi * Index) / (Length - 1.0) >> Theta;
         Theta >> Cos() >> CosTheta;
         0.54 - (0.46 * CosTheta) >> Weight;
     ]
@@ -118,7 +118,7 @@ module Blackman {
         },
         propertyInputPort SizePort {
             name: "size"
-            entity: Size
+            entity: Length
             meta: "Window size / length N"
         },
         mainOutputPort WeightPort {
@@ -133,7 +133,7 @@ module Blackman {
             domain: WeightPort.domain
             rate: WeightPort.rate
         },
-        signal Size {
+        signal Length {
             type: WeightPort.type
             domain: WeightPort.domain
             default: 512.0
@@ -157,7 +157,7 @@ module Blackman {
         }
     ]
     streams: [
-        (Math::TwoPi * Index) / (Size - 1.0) >> Theta;
+        (Math::TwoPi * Index) / (Length - 1.0) >> Theta;
         Theta >> Cos() >> CosTheta;
         Theta * 2.0 >> Cos() >> Cos2Theta;
         0.42 - (0.5 * CosTheta) + (0.08 * Cos2Theta) >> Weight;
@@ -175,7 +175,7 @@ module FlatTop {
         },
         propertyInputPort SizePort {
             name: "size"
-            entity: Size
+            entity: Length
             meta: "Window size / length N"
         },
         mainOutputPort WeightPort {
@@ -190,7 +190,7 @@ module FlatTop {
             domain: WeightPort.domain
             rate: WeightPort.rate
         },
-        signal Size {
+        signal Length {
             type: WeightPort.type
             domain: WeightPort.domain
             default: 512.0
@@ -222,7 +222,7 @@ module FlatTop {
         }
     ]
     streams: [
-        (Math::TwoPi * Index) / (Size - 1.0) >> Theta;
+        (Math::TwoPi * Index) / (Length - 1.0) >> Theta;
         Theta >> Cos() >> Cos1;
         Theta * 2.0 >> Cos() >> Cos2;
         Theta * 3.0 >> Cos() >> Cos3;

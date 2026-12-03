@@ -3,42 +3,36 @@
 
 module Select {
     ports: [
-        mainInputPort InputPort {
-            entity: Input
-            meta: "Default signal flowing along the primary path"
+        mainInputPort ConditionPort {
+            entity: Condition
+            meta: "Switch that picks the value: whenOn when on, whenOff when off"
         },
         mainOutputPort OutputPort {
             entity: Output
-            meta: "Selected output signal"
-        },
-        propertyInputPort ConditionProperty {
-            name: "condition"
-            entity: Condition
-            meta: "Switch condition determining which value is output"
+            meta: "Selected value"
         },
         propertyInputPort WhenOnProperty {
             name: "whenOn"
             entity: WhenOn
-            meta: "Signal produced when Condition is on"
+            meta: "Value output while the condition is on"
         },
         propertyInputPort WhenOffProperty {
             name: "whenOff"
             entity: WhenOff
-            meta: "Signal produced when Condition is off (defaults to Input if not specified)"
+            meta: "Value output while the condition is off"
         }
     ]
     entities: [
-        # The values have the input's type, so an Int Select stays Int
-        signal Input     { type: InputPort.type domain: OutputPort.domain }
-        signal Output    { type: InputPort.type domain: OutputPort.domain }
+        # The values have the output's type, so an Int Select stays Int
         switch Condition { domain: OutputPort.domain }
-        signal WhenOn    { type: InputPort.type domain: OutputPort.domain }
-        signal WhenOff   { type: InputPort.type domain: OutputPort.domain default: Input }
+        signal Output    { type: OutputPort.type domain: OutputPort.domain }
+        signal WhenOn    { type: OutputPort.type domain: OutputPort.domain }
+        signal WhenOff   { type: OutputPort.type domain: OutputPort.domain }
     ]
     streams: [
         [Condition, WhenOn, WhenOff] >> __Select() >> Output;
     ]
-    meta: "Selects between whenOn and whenOff signals based on a switch condition: Input >> Select(condition: Cond whenOn: Alt whenOff: Input) >> Output."
+    meta: "Picks one of two values with a switch: Cond >> Select(whenOn: A whenOff: B) >> Output. To keep a signal unless the condition holds, pass it as whenOff: Cond >> Select(whenOn: New whenOff: Value) >> Value."
 }
 
 module And {

@@ -243,6 +243,13 @@ type _TypeProperty {
 			default: on
 			required: off
 			meta: "Defines whether the property may be written in declarations."
+		},
+		typeProperty ProvidesScope {
+			name: "providesScope"
+			allowedTypes: _SwitchLiteral
+			default: off
+			required: off
+			meta: "If on, the declaration this property names (a functionTest's target) is the scope of the declaration's streams: they use its entities and ports by name."
 		}
 	]
 	inherits: [_Base]

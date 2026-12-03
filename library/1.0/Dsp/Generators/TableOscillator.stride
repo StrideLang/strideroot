@@ -60,6 +60,7 @@ module TableOscillator {
             default: 1.0
         },
         constant TableSize {
+            type: Int
             value: 1024
         },
         signal SineTable[TableSize] {

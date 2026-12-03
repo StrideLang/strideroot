@@ -215,7 +215,7 @@ loop ClassicSumLoop {
     entities: [
         signal Input[InputPort.size] { type: Real domain: OutputPort.domain }
         signal Output { default: 0.0 type: Real domain: OutputPort.domain }
-        signal Index { default: 0 type: Int reset: Reset domain: OutputPort.domain }
+        signal Index { default: 0 type: Int domain: OutputPort.domain }
         switch Done { default: off domain: OutputPort.domain }
     ]
     terminateWhen: Done
@@ -244,7 +244,7 @@ loop Input[] >> CompactSumLoop()
     >> signal Output { default: 0.0 type: Real domain: OutputPort.domain } {
         terminateWhen: Done
         code: [
-            signal Index { default: 0 type: Int reset: Reset domain: OutputPort.domain }
+            signal Index { default: 0 type: Int domain: OutputPort.domain }
             switch Done { default: off domain: OutputPort.domain }
 
             Input[Index] + Output >> Output;
@@ -271,7 +271,7 @@ loop Input[] >> CompactSumLoop()
     >> signal Output { default: 0.0 type: Real domain: OutputPort.domain } {
         terminateWhen: Done
         code: [
-            signal Index { default: 0 type: Int reset: Reset domain: OutputPort.domain }
+            signal Index { default: 0 type: Int domain: OutputPort.domain }
             switch Done { default: off domain: OutputPort.domain }
 
             (Input[Index] * Factor) + Output >> Output;

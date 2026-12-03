@@ -19,7 +19,7 @@ type _Switch {
 	properties: [
 		typeProperty Default {
 			name: "default"
-			allowedTypes: _SwitchLiteral
+			allowedTypes: constrainedEntity { allowed: [_SwitchLiteral, _Constant] }
 			default: off
 			required: off
 		}
@@ -41,13 +41,13 @@ type _Signal {
 	properties: [
 		typeProperty Value {
 			name: "value"
-			allowedTypes: constrainedEntity { allowed: [_IntLiteral, _RealLiteral] }
+			allowedTypes: constrainedEntity { allowed: [_IntLiteral, _RealLiteral, _Constant] }
 			default: 0.0
 			required: off
 		},
 		typeProperty Default {
 			name: "default"
-			allowedTypes: constrainedEntity { allowed: [_IntLiteral, _RealLiteral] }
+			allowedTypes: constrainedEntity { allowed: [_IntLiteral, _RealLiteral, _Constant] }
 			default: 0.0
 			required: off
 		}

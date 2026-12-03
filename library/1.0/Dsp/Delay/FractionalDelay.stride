@@ -39,6 +39,7 @@ module Line {
             domain: OutputPort.domain
         },
         constant MaxBufferSize {
+            type: Int
             value: 4096
         },
         signal DelayTable[MaxBufferSize] {

@@ -31,12 +31,14 @@ type _FunctionTest {
             allowedTypes: constrainedEntity { allowed: [_Any, _NoneLiteral] }
             default: none
             required: off
+            providesScope: on
         }
         typeProperty Function {
             name: "function"
             allowedTypes: constrainedEntity { allowed: [_Any, _NoneLiteral] }
             default: none
             required: off
+            providesScope: on
         }
         typeProperty Prepare {
             name: "prepare"
@@ -144,7 +146,7 @@ module Amplifier {
     entities: [
         signal Input { default: 0.0 }
         signal Output { default: 0.0 }
-        propertyBlock Gain { default: 1.0 }
+        signal Gain { default: 1.0 }
     ]
     streams: [
         Input * Gain >> Output;

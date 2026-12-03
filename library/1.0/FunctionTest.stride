@@ -8,12 +8,14 @@ type _FunctionTest {
 			allowedTypes: constrainedEntity { allowed: [_Any, _NoneLiteral] }
 			default: none
 			required: off
+			providesScope: on
 		}
 		typeProperty Function {
 			name: "function"
 			allowedTypes: constrainedEntity { allowed: [_Any, _NoneLiteral] }
 			default: none
 			required: off
+			providesScope: on
 		}
 		typeProperty Prepare {
 			name: "prepare"

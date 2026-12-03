@@ -67,12 +67,14 @@ module Filter {
         signal X {
             type: OutputPort.type
             domain: OutputPort.domain
-            default: InitialX
         },
         signal P {
             type: OutputPort.type
             domain: OutputPort.domain
-            default: InitialP
+        },
+        switch Started {
+            domain: OutputPort.domain
+            default: off
         },
         signal PP {
             type: OutputPort.type
@@ -97,6 +99,11 @@ module Filter {
         }
     ]
     streams: [
+        # The state starts from initialX and initialP on the first sample
+        Started >> Select(whenOn: X whenOff: InitialX) >> X;
+        Started >> Select(whenOn: P whenOff: InitialP) >> P;
+        on >> Started;
+
         # Prediction step: the covariance grows by q * dt, with dt = 1 / rate
         P + (Q / OutputPort.rate) >> PP;
 
