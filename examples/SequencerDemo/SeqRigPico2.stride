@@ -1,0 +1,20 @@
+#
+# SeqRigPico2: SequencerDemo wired to a Raspberry Pi Pico 2 (RP2350).
+#
+#   LED -- on-board LED (GP25), toggles on every sequencer event.
+#
+
+package SeqRigPico2
+
+import Gpio
+import RaspberryPiPico2
+
+hardwareBoard SeqRigPico2 {
+    overlays: RaspberryPiPico2
+}
+
+gpioPin Status {
+    pin: RaspberryPiPico2::LED
+    mode: Gpio::PinOutput
+    initial: off
+}

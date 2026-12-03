@@ -1,0 +1,20 @@
+#
+# SeqRigSTM32F4Discovery: SequencerDemo wired to an STM32F4DISCOVERY.
+#
+#   LED -- on-board green user LED (LD4, PD12), toggles on every sequencer event.
+#
+
+package SeqRigSTM32F4Discovery
+
+import Gpio
+import STM32F4Discovery
+
+hardwareBoard SeqRigSTM32F4Discovery {
+    overlays: STM32F4Discovery
+}
+
+gpioPin Status {
+    pin: STM32F4Discovery::LED
+    mode: Gpio::PinOutput
+    initial: off
+}

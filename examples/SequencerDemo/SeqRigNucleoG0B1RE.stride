@@ -1,0 +1,20 @@
+#
+# SeqRigNucleoG0B1RE: SequencerDemo wired to a NUCLEO-G0B1RE.
+#
+#   LED -- on-board green user LED (LD4, PA5), toggles on every sequencer event.
+#
+
+package SeqRigNucleoG0B1RE
+
+import Gpio
+import NucleoG0B1RE
+
+hardwareBoard SeqRigNucleoG0B1RE {
+    overlays: NucleoG0B1RE
+}
+
+gpioPin Status {
+    pin: NucleoG0B1RE::LED
+    mode: Gpio::PinOutput
+    initial: off
+}

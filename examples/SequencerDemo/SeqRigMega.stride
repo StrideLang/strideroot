@@ -1,0 +1,20 @@
+#
+# SeqRigMega: SequencerDemo wired to an Arduino Mega 2560.
+#
+#   LED -- on-board LED (D13), toggles on every sequencer event.
+#
+
+package SeqRigMega
+
+import Gpio
+import ArduinoMega2560
+
+hardwareBoard SeqRigMega {
+    overlays: ArduinoMega2560
+}
+
+gpioPin Status {
+    pin: ArduinoMega2560::LED
+    mode: Gpio::PinOutput
+    initial: off
+}

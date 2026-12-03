@@ -1,0 +1,20 @@
+#
+# SeqRig: SequencerDemo wired to an Arduino Uno (ATmega328P).
+#
+#   LED -- on-board LED (D13), toggles on every sequencer event.
+#
+
+package SeqRig
+
+import Gpio
+import ArduinoUno
+
+hardwareBoard SeqRig {
+    overlays: ArduinoUno
+}
+
+gpioPin Status {
+    pin: ArduinoUno::LED
+    mode: Gpio::PinOutput
+    initial: off
+}

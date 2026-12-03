@@ -1,0 +1,20 @@
+#
+# SeqRigSTM32F746GDiscovery: SequencerDemo wired to an STM32F746G-DISCO.
+#
+#   LED -- on-board green user LED (LD1, PI1), toggles on every sequencer event.
+#
+
+package SeqRigSTM32F746GDiscovery
+
+import Gpio
+import STM32F746GDiscovery
+
+hardwareBoard SeqRigSTM32F746GDiscovery {
+    overlays: STM32F746GDiscovery
+}
+
+gpioPin Status {
+    pin: STM32F746GDiscovery::LED
+    mode: Gpio::PinOutput
+    initial: off
+}
