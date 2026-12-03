@@ -1,0 +1,39 @@
+#
+# PortableI2c: reads temperature (C) and Z-axis acceleration (g) from the rig's
+# I2C sensor once a second, checks the domain status word for I2C errors, and
+# prints the result to the serial console.
+#
+# Nothing below the Board selection names a pin, an I2C controller, an address,
+# a register, or even which sensor chip is wired: the rig binds its peripheral
+# driver (Mpu6050, or a drop-in swap like Lm75a) to its i2cDevice.
+#
+#   stride build PortableI2c.stride                     # STM32F4DISCOVERY (stm32.i2c.v1)
+#   stride build PortableI2c.stride -D Board::F746Disco # STM32F746G-DISCO (stm32.i2c.v2)
+#
+
+feature Board {
+    variants: [F4Disco, F746Disco]
+    default: F4Disco
+}
+
+@with(Board::F4Disco)   use STM32F4 version 1.0 on I2cRigSTM32F4Discovery
+@with(Board::F746Disco) use STM32F7 version 1.0 on I2cRigSTM32F746GDiscovery
+
+import Status
+import Strings
+@with(Board::F4Disco)   import I2cRigSTM32F4Discovery as I2cRig
+@with(Board::F746Disco) import I2cRigSTM32F746GDiscovery as I2cRig
+
+signal TempC { type: Real default: 0.0 domain: PlatformLoopDomain }
+signal AzG { type: Real default: 0.0 domain: PlatformLoopDomain }
+signal ErrBits { type: Int default: 0 domain: PlatformLoopDomain }
+string Line { maxSize: 64 domain: PlatformLoopDomain }
+
+I2cRig::ReadTemperature() >> TempC;
+I2cRig::ReadAccelZ() >> AzG;
+PlatformLoopDomain.status >> ErrBits;
+
+[ "az: {} g temp: {} C status: {}", AzG, TempC, ErrBits ] >> Format() >> Line;
+Line >> PrintLn();
+
+1.0 >> Sleep(domain: PlatformLoopDomain);

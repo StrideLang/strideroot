@@ -1,0 +1,61 @@
+#
+# Mpu6050: portable I2C driver for the InvenSense MPU-6050 6-axis IMU (GY-521).
+#
+# Takes `device:` as a first-class i2cDevice propertyInputPort, mirroring how
+# it is called (`Mpu6050::Temperature(device: Imu)`). The compiler resolves
+# `busId` and `address` internally into a packed descriptor handle.
+#
+
+package Mpu6050
+
+import I2c
+
+module WhoAmI {
+	ports: [
+		mainOutputPort OutputPort { name: "output" entity: Output meta: "Chip ID (0x68 / 104)" },
+		propertyInputPort DevicePort { name: "device" entity: Device meta: "Target MPU-6050 i2cDevice" }
+	]
+	entities: [
+		i2cDevice Device {},
+		signal Output { type: Int domain: OutputPort.domain default: 0 }
+	]
+	streams: [
+		I2c::ReadReg(device: Device reg: 0x75) >> Output;
+	]
+	meta: "Reads MPU-6050 WHO_AM_I register (0x75), returning 104 (0x68)."
+}
+
+module AccelZ {
+	ports: [
+		mainOutputPort OutputPort { name: "output" entity: Output meta: "Z-axis acceleration in g (default +-2g range)" },
+		propertyInputPort DevicePort { name: "device" entity: Device meta: "Target MPU-6050 i2cDevice" }
+	]
+	entities: [
+		i2cDevice Device {},
+		signal Raw { type: Int domain: OutputPort.domain default: 0 },
+		signal Output { type: Real domain: OutputPort.domain default: 0.0 }
+	]
+	streams: [
+		I2c::ReadReg16(device: Device reg: 0x3F bigEndian: on signed: on) >> Raw;
+		(Raw / 16384.0) >> Output;
+	]
+	meta: "Reads MPU-6050 ACCEL_ZOUT (0x3F) in g."
+}
+
+module Temperature {
+	ports: [
+		mainOutputPort OutputPort { name: "output" entity: Output meta: "On-die temperature in degrees Celsius" },
+		propertyInputPort DevicePort { name: "device" entity: Device meta: "Target MPU-6050 i2cDevice" }
+	]
+	entities: [
+		i2cDevice Device {},
+		signal Raw { type: Int domain: OutputPort.domain default: 0 },
+		signal Output { type: Real domain: OutputPort.domain default: 0.0 }
+	]
+	streams: [
+		0 >> I2c::WriteReg(device: Device reg: 0x6B);
+		I2c::ReadReg16(device: Device reg: 0x41 bigEndian: on signed: on) >> Raw;
+		((Raw / 340.0) + 36.53) >> Output;
+	]
+	meta: "Wakes the MPU-6050 (PWR_MGMT_1 = 0) and reads TEMP_OUT (0x41) in degrees Celsius."
+}

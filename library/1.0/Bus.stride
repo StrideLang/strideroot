@@ -1,0 +1,86 @@
+#
+# Stride Bus Package
+#
+# Protocol-agnostic base types for wired hardware buses and the devices
+# attached to them. Boards declare PCB-routed buses (internal or exposed
+# headers) and integrated peripherals in `buses:` and `busDevices:`; project
+# rigs overlay the board to tune a bus, add a new bus on free pins, attach
+# external peripherals, or alias an integrated board peripheral under a
+# portable name.
+#
+# Specific protocols (I2c, and later Spi, I2s, Uart, Can) inherit from
+# _BusPortType and _BusDeviceType.
+#
+
+package Bus
+
+type _BusPortType {
+	typeName: "busPort"
+	properties: [
+		typeProperty Controller {
+			name: "controller"
+			allowedTypes: _Any
+			required: on
+			meta: "The device peripheral instance driving this bus (e.g. I2C1, SPI2, PIO0), or a protocol software controller (e.g. I2c::Software)"
+		},
+		typeProperty Speed {
+			name: "speed"
+			allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] }
+			default: none
+			required: off
+			meta: "Bus clock or bit rate in Hz (protocol default when none)"
+		},
+		typeProperty TimeoutMs {
+			name: "timeoutMs"
+			allowedTypes: _IntLiteral
+			default: 50
+			required: off
+			meta: "Maximum time in milliseconds to wait for a bus transaction before reporting Status::Timeout"
+		}
+	]
+	inherits: [_Base]
+	meta: "Base type for a wired hardware bus port on a board or rig"
+}
+
+type _BusDeviceType {
+	typeName: "busDevice"
+	properties: [
+		typeProperty Port {
+			name: "port"
+			allowedTypes: _Any
+			default: none
+			required: off
+			meta: "The busPort this device is wired to (from the board or rig). Required unless aliases is set."
+		},
+		typeProperty MaxSpeed {
+			name: "maxSpeed"
+			allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] }
+			default: none
+			required: off
+			meta: "Maximum bus speed in Hz the device supports; the compiler checks port.speed <= maxSpeed"
+		},
+		typeProperty ResetPin {
+			name: "resetPin"
+			allowedTypes: _Any
+			default: none
+			required: off
+			meta: "Optional board pin wired to the device's hardware reset line"
+		},
+		typeProperty IrqPin {
+			name: "irqPin"
+			allowedTypes: _Any
+			default: none
+			required: off
+			meta: "Optional board pin wired to the device's interrupt/data-ready line"
+		},
+		typeProperty Aliases {
+			name: "aliases"
+			allowedTypes: _Any
+			default: none
+			required: off
+			meta: "Re-exports an integrated board busDevice (e.g. STM32F4Discovery::AudioDac) under a project-portable rig name"
+		}
+	]
+	inherits: [_Base]
+	meta: "Base type for an integrated or external peripheral attached to a busPort"
+}

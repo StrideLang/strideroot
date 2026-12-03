@@ -1,0 +1,58 @@
+#
+# I2cRigSTM32F746GDiscovery: PortableI2c wired to an STM32F746G-DISCO (STM32F746NG, stm32.i2c.v2).
+#
+#   SensorBus -- Arduino header I2C1 (PB8/D15=SCL, PB9/D14=SDA, AF4) at 400 kHz
+#   Imu       -- external MPU-6050 (GY-521) 6-axis IMU breakout (AD0=GND -> 0x68)
+#
+
+package I2cRigSTM32F746GDiscovery
+
+import I2c
+import Mpu6050
+import STM32F746GDiscovery
+
+hardwareBoard I2cRigSTM32F746GDiscovery {
+    overlays: STM32F746GDiscovery
+    buses: [
+        i2cPort SensorBus {
+            controller: I2C1
+            scl: D15
+            sda: D14
+            sclSelect: 4
+            sdaSelect: 4
+            speed: I2c::FastMode
+            pullUps: I2c::ExternalPullUp
+        }
+    ]
+}
+
+# External MPU-6050 (GY-521) 6-axis IMU breakout (AD0=GND -> 0x68).
+i2cDevice Imu {
+    port: SensorBus
+    address: 0x68
+    maxSpeed: 400000
+}
+
+module ReadTemperature {
+    ports: [
+        mainOutputPort OutputPort { name: "output" entity: Output }
+    ]
+    entities: [
+        signal Output { type: Real domain: OutputPort.domain default: 0.0 }
+    ]
+    streams: [
+        Mpu6050::Temperature(device: Imu) >> Output;
+    ]
+}
+
+module ReadAccelZ {
+    ports: [
+        mainOutputPort OutputPort { name: "output" entity: Output }
+    ]
+    entities: [
+        signal Output { type: Real domain: OutputPort.domain default: 0.0 }
+    ]
+    streams: [
+        Mpu6050::AccelZ(device: Imu) >> Output;
+    ]
+}

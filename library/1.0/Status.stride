@@ -40,6 +40,16 @@ constant Unavailable {
 	meta: "The resource cannot be used right now: a full transmit buffer, a peripheral that is not ready"
 }
 
+constant Timeout {
+	value: 16
+	meta: "The operation did not finish in time: a stuck bus, clock stretching timeout, or unresponsive peripheral"
+}
+
+constant IoError {
+	value: 32
+	meta: "A hardware communication error: an I2C NACK, lost arbitration, framing or CRC error"
+}
+
 constant Platform {
 	value: 128
 	meta: "A failure of the platform runtime's own"

@@ -1,0 +1,332 @@
+#
+# Stride I2C Package
+#
+# Hardware description vocabulary for I2C ports (buses) and attached I2C
+# peripherals (integrated on a board PCB or wired externally in a rig).
+#
+#   import I2c
+#
+#   hardwareBoard MyBoard {
+#       overlays: STM32F407VG
+#       buses: [
+#           i2cPort AudioI2c {
+#               controller: I2C1
+#               scl: PB6
+#               sda: PB9
+#               sclSelect: 4
+#               sdaSelect: 4
+#               speed: 100000
+#               pullUps: I2c::ExternalPullUp
+#           }
+#       ]
+#       busDevices: [
+#           i2cDevice AudioDac {
+#               port: AudioI2c
+#               address: 0x4A
+#               maxSpeed: 100000
+#               resetPin: PD4
+#           }
+#       ]
+#   }
+#
+
+package I2c
+
+import Bus
+
+# ---- Role -------------------------------------------------------------------
+
+constant Controller {
+	value: 0
+	meta: "I2C bus controller (formerly master): drives SCL and initiates transfers"
+}
+
+constant Target {
+	value: 1
+	meta: "I2C bus target (formerly slave): responds to a controller on the bus"
+}
+
+typeClass _I2cRoles {
+	types: [Controller, Target]
+}
+
+# ---- Pull-up configuration --------------------------------------------------
+
+constant ExternalPullUp {
+	value: 0
+	meta: "External pull-up resistors on the PCB or breakout (e.g. 4.7 kOhm); MCU internal pull-ups stay off"
+}
+
+constant InternalPullUp {
+	value: 1
+	meta: "Enable MCU internal pull-up resistors on SDA and SCL (convenient for short breadboard wires at 100 kHz)"
+}
+
+constant PullUpNone {
+	value: 2
+	meta: "No internal pull-ups enabled (use when pull-ups are provided elsewhere)"
+}
+
+typeClass _I2cPullUps {
+	types: [ExternalPullUp, InternalPullUp, PullUpNone]
+}
+
+# ---- Standard speeds (Hz) ---------------------------------------------------
+
+constant StandardMode {
+	value: 100000
+	meta: "I2C Standard-mode (100 kHz)"
+}
+
+constant FastMode {
+	value: 400000
+	meta: "I2C Fast-mode (400 kHz)"
+}
+
+constant FastModePlus {
+	value: 1000000
+	meta: "I2C Fast-mode Plus (1 MHz)"
+}
+
+# ---- Software controller sentinel -------------------------------------------
+
+constant Software {
+	value: 0
+	meta: "Software bit-banged I2C controller over open-drain GPIO pins (claims no hardware I2C peripheral)"
+}
+
+# ---- Hardware description schema --------------------------------------------
+
+type _I2cPortType {
+	typeName: "i2cPort"
+	properties: [
+		typeProperty Sda {
+			name: "sda"
+			allowedTypes: _Any
+			default: none
+			required: off
+			meta: "Board pin label for SDA (serial data). Required on microcontrollers; omitted for OS-managed buses like linux.i2c-dev."
+		},
+		typeProperty Scl {
+			name: "scl"
+			allowedTypes: _Any
+			default: none
+			required: off
+			meta: "Board pin label for SCL (serial clock). Required on microcontrollers; omitted for OS-managed buses like linux.i2c-dev."
+		},
+		typeProperty SdaSelect {
+			name: "sdaSelect"
+			allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] }
+			default: none
+			required: off
+			meta: "Optional alternate-function select code for SDA when not inferred from device pinFeatures"
+		},
+		typeProperty SclSelect {
+			name: "sclSelect"
+			allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] }
+			default: none
+			required: off
+			meta: "Optional alternate-function select code for SCL when not inferred from device pinFeatures"
+		},
+		typeProperty PullUps {
+			name: "pullUps"
+			allowedTypes: constrainedEntity { allowed: [_I2cPullUps, _NoneLiteral] }
+			default: none
+			required: off
+			meta: "I2c::ExternalPullUp (default), I2c::InternalPullUp, or I2c::PullUpNone"
+		},
+		typeProperty Role {
+			name: "role"
+			allowedTypes: constrainedEntity { allowed: [_I2cRoles, _NoneLiteral] }
+			default: none
+			required: off
+			meta: "I2c::Controller (default) or I2c::Target"
+		}
+	]
+	inherits: [Bus::_BusPortType]
+	meta: "An I2C bus port wired to a controller and SDA/SCL pins on a board or rig"
+}
+
+type _I2cDeviceType {
+	typeName: "i2cDevice"
+	properties: [
+		typeProperty Address {
+			name: "address"
+			allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] }
+			default: none
+			required: off
+			meta: "I2C target address (7-bit 0x08..0x77 by default, or 10-bit when addressBits: 10). Required unless aliases is set."
+		},
+		typeProperty AddressBits {
+			name: "addressBits"
+			allowedTypes: _IntLiteral
+			default: 7
+			required: off
+			meta: "Address width in bits: 7 (default) or 10"
+		},
+		typeProperty BusId {
+			name: "busId"
+			allowedTypes: _IntLiteral
+			default: 0
+			required: off
+			public: on
+			writeable: off
+			meta: "Resolved by the compiler: index of the i2cPort in the board's bus table"
+		}
+	]
+	inherits: [Bus::_BusDeviceType]
+	meta: "An integrated or external I2C peripheral attached to an i2cPort"
+}
+
+# ---- Portable I2C stream modules --------------------------------------------
+#
+# Programs and chip drivers pass `device: Rig::MySensor` (or `port: Rig::MyBus
+# address: 0x76`). I2cConfigurator validates the bus, pins, address and domain
+# ownership, then lowers the i2cDevice into a packed 32-bit descriptor handle
+# `(busId << 16) | address`. Errors are reported through the domain/variable
+# status word (Status::Timeout, Status::IoError, Status::Unavailable).
+
+module Write {
+	ports: [
+		mainInputPort InputPort {
+			name: "input"
+			entity: Input
+			meta: "Byte value (0..255) to write to the I2C device"
+		},
+		propertyInputPort DevicePort {
+			name: "device"
+			entity: Device
+			meta: "Target i2cDevice (from board or rig)"
+		}
+	]
+	entities: [
+		signal Input { type: Int domain: InputPort.domain default: 0 },
+		i2cDevice Device {}
+	]
+	streams: [
+		[Device, Input] >> __I2cWriteByte();
+	]
+	meta: "Writes one byte to an i2cDevice: Value >> I2c::Write(device: Rig::MySensor)."
+}
+
+module Read {
+	ports: [
+		mainOutputPort OutputPort {
+			name: "output"
+			entity: Output
+			meta: "Byte read from the I2C device (0..255)"
+		},
+		propertyInputPort DevicePort {
+			name: "device"
+			entity: Device
+			meta: "Target i2cDevice (from board or rig)"
+		}
+	]
+	entities: [
+		i2cDevice Device {},
+		signal Output { type: Int domain: OutputPort.domain default: 0 }
+	]
+	streams: [
+		[Device] >> __I2cReadByte() >> Output;
+	]
+	meta: "Reads one byte from an i2cDevice: I2c::Read(device: Rig::MySensor) >> Byte."
+}
+
+module WriteReg {
+	ports: [
+		mainInputPort InputPort {
+			name: "input"
+			entity: Input
+			meta: "Byte value (0..255) to write to the register"
+		},
+		propertyInputPort DevicePort {
+			name: "device"
+			entity: Device
+			meta: "Target i2cDevice (from board or rig)"
+		},
+		propertyInputPort RegPort {
+			name: "reg"
+			entity: Reg
+			meta: "8-bit register address on the target device"
+		}
+	]
+	entities: [
+		signal Input { type: Int domain: InputPort.domain default: 0 },
+		i2cDevice Device {},
+		signal Reg { type: Int domain: InputPort.domain default: 0 }
+	]
+	streams: [
+		[Device, Reg, Input] >> __I2cWriteReg8();
+	]
+	meta: "Writes one byte to an 8-bit register of an i2cDevice: Value >> I2c::WriteReg(device: Rig::MySensor reg: 0x02)."
+}
+
+module ReadReg {
+	ports: [
+		mainOutputPort OutputPort {
+			name: "output"
+			entity: Output
+			meta: "Byte read from the register (0..255)"
+		},
+		propertyInputPort DevicePort {
+			name: "device"
+			entity: Device
+			meta: "Target i2cDevice (from board or rig)"
+		},
+		propertyInputPort RegPort {
+			name: "reg"
+			entity: Reg
+			meta: "8-bit register address on the target device"
+		}
+	]
+	entities: [
+		i2cDevice Device {},
+		signal Reg { type: Int domain: OutputPort.domain default: 0 },
+		signal Output { type: Int domain: OutputPort.domain default: 0 }
+	]
+	streams: [
+		[Device, Reg] >> __I2cReadReg8() >> Output;
+	]
+	meta: "Reads one byte from an 8-bit register of an i2cDevice: I2c::ReadReg(device: Rig::MySensor reg: 0xD0) >> ChipId."
+}
+
+module ReadReg16 {
+	ports: [
+		mainOutputPort OutputPort {
+			name: "output"
+			entity: Output
+			meta: "16-bit value read from two consecutive registers"
+		},
+		propertyInputPort DevicePort {
+			name: "device"
+			entity: Device
+			meta: "Target i2cDevice (from board or rig)"
+		},
+		propertyInputPort RegPort {
+			name: "reg"
+			entity: Reg
+			meta: "Starting 8-bit register address on the target device"
+		},
+		propertyInputPort BigEndianPort {
+			name: "bigEndian"
+			entity: BigEndian
+			meta: "on (default) when the first byte is the MSB; off for little-endian"
+		},
+		propertyInputPort SignedPort {
+			name: "signed"
+			entity: Signed
+			meta: "on to sign-extend 16-bit two's complement (-32768..32767); off (default) for unsigned (0..65535)"
+		}
+	]
+	entities: [
+		i2cDevice Device {},
+		signal Reg { type: Int domain: OutputPort.domain default: 0 },
+		switch BigEndian { domain: OutputPort.domain default: on },
+		switch Signed { domain: OutputPort.domain default: off },
+		signal Output { type: Int domain: OutputPort.domain default: 0 }
+	]
+	streams: [
+		[Device, Reg, BigEndian, Signed] >> __I2cReadReg16() >> Output;
+	]
+	meta: "Reads a 16-bit value from two consecutive registers of an i2cDevice: I2c::ReadReg16(device: Rig::MySensor reg: 0xFA) >> Raw."
+}

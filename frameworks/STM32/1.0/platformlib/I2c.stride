@@ -1,0 +1,46 @@
+# I2C runtime bindings for the portable I2c library modules
+# (I2c::Write, Read, WriteReg, ReadReg, ReadReg16).
+# The first Int argument is a packed i2cDevice descriptor handle
+# `(busId << 16) | address`. All functions use status: on, reporting
+# STRIDE_STATUS_OK, STRIDE_STATUS_TIMEOUT, STRIDE_STATUS_IO_ERROR or
+# STRIDE_STATUS_UNAVAILABLE via the domain/variable status word.
+
+platformModule __I2cWriteByte {
+    inputs: [Int, Int]
+    outputs: []
+    status: on
+    processing: "@__stride_stm32_i2c_write_byte"
+    inherits: [_Signal]
+}
+
+platformModule __I2cReadByte {
+    inputs: [Int]
+    outputs: [Int]
+    status: on
+    processing: "@__stride_stm32_i2c_read_byte"
+    inherits: [_Signal]
+}
+
+platformModule __I2cWriteReg8 {
+    inputs: [Int, Int, Int]
+    outputs: []
+    status: on
+    processing: "@__stride_stm32_i2c_write_reg8"
+    inherits: [_Signal]
+}
+
+platformModule __I2cReadReg8 {
+    inputs: [Int, Int]
+    outputs: [Int]
+    status: on
+    processing: "@__stride_stm32_i2c_read_reg8"
+    inherits: [_Signal]
+}
+
+platformModule __I2cReadReg16 {
+    inputs: [Int, Int, Switch, Switch]
+    outputs: [Int]
+    status: on
+    processing: "@__stride_stm32_i2c_read_reg16"
+    inherits: [_Signal]
+}

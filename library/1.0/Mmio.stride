@@ -1,0 +1,92 @@
+#
+# Stride MMIO Package
+#
+# Low-level memory-mapped I/O and bounded polling primitives for pure
+# Stride/LLVM peripheral drivers (GPIO, ADC, DAC, PWM, UART, SPI, bit-banged
+# I2C/SPI). Ordinary application code should use higher-level packages
+# (DigitalIO, I2c, etc.).
+#
+
+package Mmio
+
+platformModule Read8 {
+    inputs: [UInt32]
+    outputs: [UInt32]
+    processing: "%%outtokens:0%% = llvm::load volatile i8, %%intokens:0%%"
+    inherits: [_Signal]
+    meta: "Volatile 8-bit register load from a memory-mapped address"
+}
+
+platformModule Read16 {
+    inputs: [UInt32]
+    outputs: [UInt32]
+    processing: "%%outtokens:0%% = llvm::load volatile i16, %%intokens:0%%"
+    inherits: [_Signal]
+    meta: "Volatile 16-bit register load from a memory-mapped address"
+}
+
+platformModule Read32 {
+    inputs: [UInt32]
+    outputs: [UInt32]
+    processing: "%%outtokens:0%% = llvm::load volatile i32, %%intokens:0%%"
+    inherits: [_Signal]
+    meta: "Volatile 32-bit register load from a memory-mapped address"
+}
+
+platformModule Write8 {
+    inputs: [UInt32, UInt32]
+    outputs: []
+    processing: "llvm::store volatile i8 %%intokens:1%%, %%intokens:0%%"
+    inherits: [_Signal]
+    meta: "Volatile 8-bit register store: [address, value] >> Mmio::Write8()"
+}
+
+platformModule Write16 {
+    inputs: [UInt32, UInt32]
+    outputs: []
+    processing: "llvm::store volatile i16 %%intokens:1%%, %%intokens:0%%"
+    inherits: [_Signal]
+    meta: "Volatile 16-bit register store: [address, value] >> Mmio::Write16()"
+}
+
+platformModule Write32 {
+    inputs: [UInt32, UInt32]
+    outputs: []
+    processing: "llvm::store volatile i32 %%intokens:1%%, %%intokens:0%%"
+    inherits: [_Signal]
+    meta: "Volatile 32-bit register store: [address, value] >> Mmio::Write32()"
+}
+
+platformModule Modify32 {
+    inputs: [UInt32, UInt32, UInt32]
+    outputs: []
+    processing: "llvm::mmio modify i32 %%intokens:0%%, %%intokens:1%%, %%intokens:2%%"
+    inherits: [_Signal]
+    meta: "Volatile 32-bit read-modify-write: [address, clearMask, setBits] >> Mmio::Modify32()"
+}
+
+platformModule Wait32 {
+    inputs: [UInt32, UInt32, UInt32, UInt32, UInt32]
+    outputs: [Switch]
+    status: on
+    processing: "%%outtokens:0%% = llvm::mmio wait i32 %%intokens:0%%, %%intokens:1%%, %%intokens:2%%, %%intokens:3%%, %%intokens:4%%"
+    inherits: [_Signal]
+    meta: "Bounded register poll: [addr, mask, expected, errorMask, timeoutCycles] >> Mmio::Wait32() >> Ok. Reports Status::Timeout or Status::IoError."
+}
+
+platformModule DelayCycles {
+    inputs: [UInt32]
+    outputs: []
+    processing: "llvm::mmio delay %%intokens:0%%"
+    inherits: [_Signal]
+    meta: "Bounded busy-wait loop for short microsecond timing (bus recovery, bit-banging)"
+}
+
+platformModule SetStatus {
+    inputs: [Int]
+    outputs: []
+    status: on
+    processing: "llvm::status set %%intokens:0%%"
+    inherits: [_Signal]
+    meta: "Records a Status code into the current domain's status word"
+}

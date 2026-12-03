@@ -1,0 +1,80 @@
+#
+# I2cRigSTM32F4Discovery: PortableI2c wired to an STM32F4DISCOVERY (STM32F407VG, stm32.i2c.v1).
+#
+#   AudioI2c  -- on-board I2C1 (PB6=SCL, PB9=SDA, AF4) wired to CS43L22 audio DAC (0x4A)
+#   SensorBus -- external I2C2 (PB10=SCL, PB11=SDA, AF4) wired to an MPU-6050 IMU (GY-521, 0x68)
+#
+# The rig binds the peripheral driver (Mpu6050) to its wired i2cDevice (Imu)
+# and exports a sensor-agnostic ReadTemperature / ReadAccelZ interface. To swap
+# to an LM75A temperature sensor, replace `import Mpu6050` with `import Lm75a`
+# and point ReadTemperature at `Lm75a::Temperature(device: ...)`.
+#
+
+package I2cRigSTM32F4Discovery
+
+import I2c
+import Mpu6050
+import STM32F4Discovery
+
+hardwareBoard I2cRigSTM32F4Discovery {
+    overlays: STM32F4Discovery
+    buses: [
+        i2cPort AudioI2c {
+            controller: I2C1
+            scl: PB6
+            sda: PB9
+            sclSelect: 4
+            sdaSelect: 4
+            speed: 100000
+            pullUps: I2c::ExternalPullUp
+        },
+        i2cPort SensorBus {
+            controller: I2C2
+            scl: PB10
+            sda: PB11
+            sclSelect: 4
+            sdaSelect: 4
+            speed: 400000
+            pullUps: I2c::ExternalPullUp
+        }
+    ]
+    busDevices: [
+        i2cDevice AudioDac {
+            port: AudioI2c
+            address: 0x4A
+            maxSpeed: 100000
+            resetPin: PD4
+        }
+    ]
+}
+
+# External MPU-6050 (GY-521) 6-axis IMU breakout (AD0=GND -> 0x68).
+i2cDevice Imu {
+    port: SensorBus
+    address: 0x68
+    maxSpeed: 400000
+}
+
+module ReadTemperature {
+    ports: [
+        mainOutputPort OutputPort { name: "output" entity: Output }
+    ]
+    entities: [
+        signal Output { type: Real domain: OutputPort.domain default: 0.0 }
+    ]
+    streams: [
+        Mpu6050::Temperature(device: Imu) >> Output;
+    ]
+}
+
+module ReadAccelZ {
+    ports: [
+        mainOutputPort OutputPort { name: "output" entity: Output }
+    ]
+    entities: [
+        signal Output { type: Real domain: OutputPort.domain default: 0.0 }
+    ]
+    streams: [
+        Mpu6050::AccelZ(device: Imu) >> Output;
+    ]
+}

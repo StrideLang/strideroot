@@ -577,6 +577,20 @@ type _HardwareBoardType {
 			default: none
 			required: off
 			meta: "The serial port Print uses: { peripheral: USART2 tx: PA2 rx: PA3 select: 7 baud: 115200 }. select is the pins' alternate function. Its pins are reserved: a gpioPin can't use them."
+		},
+		typeProperty Buses {
+			name: "buses"
+			allowedTypes: constrainedList { allowed: [_Any] }
+			default: []
+			required: off
+			meta: "Wired hardware bus ports (package Bus / I2c / ...): i2cPort AudioI2c { controller: I2C1 scl: PB6 sda: PB9 speed: 100000 }. Merged by name across board and rig."
+		},
+		typeProperty BusDevices {
+			name: "busDevices"
+			allowedTypes: constrainedList { allowed: [_Any] }
+			default: []
+			required: off
+			meta: "Integrated (board) or external (rig) peripherals attached to a busPort: i2cDevice AudioDac { port: AudioI2c address: 0x4A }. Merged by name across board and rig."
 		}
 	]
 	inherits: [_Base]

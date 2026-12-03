@@ -240,10 +240,15 @@ float __stride_Greater_d_dd(float a, float b) { return a > b ? 1.0f : 0.0f; }
 
 /* ---- main --------------------------------------------------------------- */
 
+void __stride_stm32_i2c_init(void) __attribute__((weak));
+
 int main(void) {
   clock_init();
   serial_init();
   systick_init_1khz();
+  if (__stride_stm32_i2c_init) {
+    __stride_stm32_i2c_init();
+  }
 
   if (RootDomain_load) {
     RootDomain_load();

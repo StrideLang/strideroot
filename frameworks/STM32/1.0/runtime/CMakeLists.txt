@@ -32,6 +32,7 @@ set(STRIDE_PROGRAM_OBJ "" CACHE FILEPATH "Compiled Stride program object file")
 set(STRIDE_STRING_RUNTIME "" CACHE FILEPATH "Path to strideruntime_string.c")
 set(STRIDE_JIT_INCLUDE_DIR "" CACHE PATH "Path to stridejit include directory")
 set(STRIDE_LINKER_SCRIPT "" CACHE FILEPATH "Optional custom linker script")
+set(STRIDE_EXTRA_RUNTIME_SOURCES "" CACHE STRING "On-demand per-IP driver sources (semicolon-separated)")
 
 foreach(_required STRIDE_CPU STRIDE_FLASH_KB STRIDE_RAM_KB STRIDE_BOARD_HEADER)
   if(NOT ${_required})
@@ -59,12 +60,14 @@ set(_arch_flags "-mcpu=${STRIDE_CPU}" "-mthumb" ${_fp_flags})
 add_executable(stride_firmware
   "${CMAKE_CURRENT_LIST_DIR}/startup_stm32.c"
   "${CMAKE_CURRENT_LIST_DIR}/stride_stm32_runtime.c"
+  ${STRIDE_EXTRA_RUNTIME_SOURCES}
   "${STRIDE_STRING_RUNTIME}"
   "${STRIDE_PROGRAM_OBJ}"
 )
 set_target_properties(stride_firmware PROPERTIES SUFFIX ".elf")
 set_source_files_properties(
   "${CMAKE_CURRENT_LIST_DIR}/stride_stm32_runtime.c"
+  ${STRIDE_EXTRA_RUNTIME_SOURCES}
   PROPERTIES OBJECT_DEPENDS "${STRIDE_BOARD_HEADER}")
 
 target_include_directories(stride_firmware PRIVATE "${STRIDE_JIT_INCLUDE_DIR}")

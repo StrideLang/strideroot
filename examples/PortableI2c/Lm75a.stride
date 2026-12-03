@@ -1,0 +1,28 @@
+#
+# Lm75a: portable I2C driver for the LM75A / LM75B / TMP75 / PCT2075
+# digital temperature sensor.
+#
+# Drop-in alternative to Mpu6050::Temperature: exposes the same
+# Temperature(device: ...) -> Real (C) interface.
+#
+
+package Lm75a
+
+import I2c
+
+module Temperature {
+	ports: [
+		mainOutputPort OutputPort { name: "output" entity: Output meta: "Temperature in degrees Celsius" },
+		propertyInputPort DevicePort { name: "device" entity: Device meta: "Target LM75A i2cDevice" }
+	]
+	entities: [
+		i2cDevice Device {},
+		signal Raw { type: Int domain: OutputPort.domain default: 0 },
+		signal Output { type: Real domain: OutputPort.domain default: 0.0 }
+	]
+	streams: [
+		I2c::ReadReg16(device: Device reg: 0x00 bigEndian: on signed: on) >> Raw;
+		(Raw / 256.0) >> Output;
+	]
+	meta: "Reads LM75A temperature register (0x00) in degrees Celsius."
+}
