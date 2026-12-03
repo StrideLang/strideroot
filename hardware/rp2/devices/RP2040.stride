@@ -4,6 +4,7 @@
 
 import Gpio
 import ClockTree
+import Peripheral
 import CortexM0Plus
 import QualityPolicy
 import PicoResources
@@ -140,6 +141,17 @@ device RP2040 {
         _Pio0_Sm3,
         _PioRegX,
         _PioRegY
+    ]
+    # Peripherals (pico-sdk rp2040 addressmap.h). UART and SPI count from
+    # clk_peri, I2C from clk_sys (RP2040 datasheet, "Clocks"); the bus
+    # side runs from clk_sys. pico-sdk takes them out of reset.
+    peripherals: [
+        uart UART0 @ 0x40034000 { ip: "rp.pl011.v1" clock: ClkSys kernelClock: ClkPeri clockNeeds: [clockNeed { per: "baud" atLeast: 16 why: "PL011: UARTCLK at least 16x baud" }] },
+        uart UART1 @ 0x40038000 { ip: "rp.pl011.v1" clock: ClkSys kernelClock: ClkPeri clockNeeds: [clockNeed { per: "baud" atLeast: 16 why: "PL011: UARTCLK at least 16x baud" }] },
+        spi SPI0 @ 0x4003C000 { ip: "rp.pl022.v1" clock: ClkSys kernelClock: ClkPeri },
+        spi SPI1 @ 0x40040000 { ip: "rp.pl022.v1" clock: ClkSys kernelClock: ClkPeri },
+        i2c I2C0 @ 0x40044000 { ip: "rp.dw_i2c.v1" clock: ClkSys },
+        i2c I2C1 @ 0x40048000 { ip: "rp.dw_i2c.v1" clock: ClkSys }
     ]
     # Inherits all default platformPolicies from platform Pico
     flashers: [

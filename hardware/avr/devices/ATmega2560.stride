@@ -10,6 +10,7 @@ package ATmega2560
 
 import Gpio
 import ClockTree
+import Peripheral
 import AVR6
 
 device ATmega2560 {
@@ -225,6 +226,15 @@ device ATmega2560 {
 
     tickTimer: "Timer0"
     runtimeReserves: ["Timer0", "Usart0"]
+    # USARTs (avr-libc io headers: UCSRnA's data-space address). They
+    # count from the CPU clock. Their power reduction bits (PRR) turn
+    # them off when set, so they are not a clockGate.
+    peripherals: [
+        uart Usart0 @ 0xC0 { ip: "avr.usart.v1" clock: Clkpr clockNeeds: [clockNeed { per: "baud" atLeast: 8 why: "USART: 8x in double speed (U2X)" }] },
+        uart Usart1 @ 0xC8 { ip: "avr.usart.v1" clock: Clkpr clockNeeds: [clockNeed { per: "baud" atLeast: 8 why: "USART: 8x in double speed (U2X)" }] },
+        uart Usart2 @ 0xD0 { ip: "avr.usart.v1" clock: Clkpr clockNeeds: [clockNeed { per: "baud" atLeast: 8 why: "USART: 8x in double speed (U2X)" }] },
+        uart Usart3 @ 0x130 { ip: "avr.usart.v1" clock: Clkpr clockNeeds: [clockNeed { per: "baud" atLeast: 8 why: "USART: 8x in double speed (U2X)" }] }
+    ]
     meta: "8-bit AVR, 256 KB flash, 8 KB RAM, 4 KB EEPROM, 86 GPIO, 4 USARTs"
 }
 

@@ -83,7 +83,11 @@ device STM32F7xx {
             input: Hclk
             max: 108000000
             divide: clockField { values: [1, 2, 4, 8, 16] encode: [0, 4, 5, 6, 7] register: 0x40023808 shift: 13 width: 3 }
-        }
+        },
+        # The timers' clocks: the APB clock, doubled unless its prescaler is
+        # 1 (RM0385, "Clock tree", TIMPRE reset).
+        multiplier Apb1Timers { input: Pclk1 factor: 2 when: { node: Pclk1 notEqual: 1 } },
+        multiplier Apb2Timers { input: Pclk2 factor: 2 when: { node: Pclk2 notEqual: 1 } }
     ]
     clockSettings: [
         clockSetting PllSource { select: Hsi },
@@ -218,14 +222,14 @@ device STM32F7xx {
         clockController RCC @ 0x40023800 { ip: "stm32.rcc.f4" },
         flashInterface FLASH @ 0x40023C00 { ip: "stm32.flash.f4" },
         power PWR @ 0x40007000 { ip: "stm32.pwr.f4" clock: Pclk1 clockGate: { register: 0x40023840 bit: 28 } },
-        uart USART1 @ 0x40011000 { ip: "stm32.usart.v2" clock: Pclk2 clockGate: { register: 0x40023844 bit: 4 } },
-        uart USART2 @ 0x40004400 { ip: "stm32.usart.v2" clock: Pclk1 clockGate: { register: 0x40023840 bit: 17 } },
-        uart USART3 @ 0x40004800 { ip: "stm32.usart.v2" clock: Pclk1 clockGate: { register: 0x40023840 bit: 18 } },
-        uart UART4 @ 0x40004C00 { ip: "stm32.usart.v2" clock: Pclk1 clockGate: { register: 0x40023840 bit: 19 } },
-        uart UART5 @ 0x40005000 { ip: "stm32.usart.v2" clock: Pclk1 clockGate: { register: 0x40023840 bit: 20 } },
-        uart USART6 @ 0x40011400 { ip: "stm32.usart.v2" clock: Pclk2 clockGate: { register: 0x40023844 bit: 5 } },
-        uart UART7 @ 0x40007800 { ip: "stm32.usart.v2" clock: Pclk1 clockGate: { register: 0x40023840 bit: 30 } },
-        uart UART8 @ 0x40007C00 { ip: "stm32.usart.v2" clock: Pclk1 clockGate: { register: 0x40023840 bit: 31 } },
+        uart USART1 @ 0x40011000 { ip: "stm32.usart.v2" clock: Pclk2 clockNeeds: [clockNeed { per: "baud" atLeast: 16 why: "RM0385 USART: 16x oversampling" }] clockGate: { register: 0x40023844 bit: 4 } },
+        uart USART2 @ 0x40004400 { ip: "stm32.usart.v2" clock: Pclk1 clockNeeds: [clockNeed { per: "baud" atLeast: 16 why: "RM0385 USART: 16x oversampling" }] clockGate: { register: 0x40023840 bit: 17 } },
+        uart USART3 @ 0x40004800 { ip: "stm32.usart.v2" clock: Pclk1 clockNeeds: [clockNeed { per: "baud" atLeast: 16 why: "RM0385 USART: 16x oversampling" }] clockGate: { register: 0x40023840 bit: 18 } },
+        uart UART4 @ 0x40004C00 { ip: "stm32.usart.v2" clock: Pclk1 clockNeeds: [clockNeed { per: "baud" atLeast: 16 why: "RM0385 USART: 16x oversampling" }] clockGate: { register: 0x40023840 bit: 19 } },
+        uart UART5 @ 0x40005000 { ip: "stm32.usart.v2" clock: Pclk1 clockNeeds: [clockNeed { per: "baud" atLeast: 16 why: "RM0385 USART: 16x oversampling" }] clockGate: { register: 0x40023840 bit: 20 } },
+        uart USART6 @ 0x40011400 { ip: "stm32.usart.v2" clock: Pclk2 clockNeeds: [clockNeed { per: "baud" atLeast: 16 why: "RM0385 USART: 16x oversampling" }] clockGate: { register: 0x40023844 bit: 5 } },
+        uart UART7 @ 0x40007800 { ip: "stm32.usart.v2" clock: Pclk1 clockNeeds: [clockNeed { per: "baud" atLeast: 16 why: "RM0385 USART: 16x oversampling" }] clockGate: { register: 0x40023840 bit: 30 } },
+        uart UART8 @ 0x40007C00 { ip: "stm32.usart.v2" clock: Pclk1 clockNeeds: [clockNeed { per: "baud" atLeast: 16 why: "RM0385 USART: 16x oversampling" }] clockGate: { register: 0x40023840 bit: 31 } },
         spi SPI1 @ 0x40013000 { ip: "stm32.spi.v2" clock: Pclk2 clockGate: { register: 0x40023844 bit: 12 } },
         spi SPI2 @ 0x40003800 { ip: "stm32.spi.v2" clock: Pclk1 clockGate: { register: 0x40023840 bit: 14 } alsoAs: ["i2s"] },
         spi SPI3 @ 0x40003C00 { ip: "stm32.spi.v2" clock: Pclk1 clockGate: { register: 0x40023840 bit: 15 } alsoAs: ["i2s"] },
@@ -233,6 +237,21 @@ device STM32F7xx {
         i2c I2C2 @ 0x40005800 { ip: "stm32.i2c.v2" clock: Pclk1 clockGate: { register: 0x40023840 bit: 22 } },
         i2c I2C3 @ 0x40005C00 { ip: "stm32.i2c.v2" clock: Pclk1 clockGate: { register: 0x40023840 bit: 23 } },
         i2c I2C4 @ 0x40006000 { ip: "stm32.i2c.v2" clock: Pclk1 clockGate: { register: 0x40023840 bit: 24 } },
+        # Timers (RM0385 memory map, RCC_APB1ENR/APB2ENR TIMxEN).
+        timer TIM1 @ 0x40010000 { ip: "stm32.tim.v1" clock: Apb2Timers clockGate: { register: 0x40023844 bit: 0 } width: 16 channels: 4 },
+        timer TIM2 @ 0x40000000 { ip: "stm32.tim.v1" clock: Apb1Timers clockGate: { register: 0x40023840 bit: 0 } width: 32 channels: 4 },
+        timer TIM3 @ 0x40000400 { ip: "stm32.tim.v1" clock: Apb1Timers clockGate: { register: 0x40023840 bit: 1 } width: 16 channels: 4 },
+        timer TIM4 @ 0x40000800 { ip: "stm32.tim.v1" clock: Apb1Timers clockGate: { register: 0x40023840 bit: 2 } width: 16 channels: 4 },
+        timer TIM5 @ 0x40000C00 { ip: "stm32.tim.v1" clock: Apb1Timers clockGate: { register: 0x40023840 bit: 3 } width: 32 channels: 4 },
+        timer TIM6 @ 0x40001000 { ip: "stm32.tim.v1" clock: Apb1Timers clockGate: { register: 0x40023840 bit: 4 } width: 16 channels: 0 },
+        timer TIM7 @ 0x40001400 { ip: "stm32.tim.v1" clock: Apb1Timers clockGate: { register: 0x40023840 bit: 5 } width: 16 channels: 0 },
+        timer TIM8 @ 0x40010400 { ip: "stm32.tim.v1" clock: Apb2Timers clockGate: { register: 0x40023844 bit: 1 } width: 16 channels: 4 },
+        timer TIM9 @ 0x40014000 { ip: "stm32.tim.v1" clock: Apb2Timers clockGate: { register: 0x40023844 bit: 16 } width: 16 channels: 2 },
+        timer TIM10 @ 0x40014400 { ip: "stm32.tim.v1" clock: Apb2Timers clockGate: { register: 0x40023844 bit: 17 } width: 16 channels: 1 },
+        timer TIM11 @ 0x40014800 { ip: "stm32.tim.v1" clock: Apb2Timers clockGate: { register: 0x40023844 bit: 18 } width: 16 channels: 1 },
+        timer TIM12 @ 0x40001800 { ip: "stm32.tim.v1" clock: Apb1Timers clockGate: { register: 0x40023840 bit: 6 } width: 16 channels: 2 },
+        timer TIM13 @ 0x40001C00 { ip: "stm32.tim.v1" clock: Apb1Timers clockGate: { register: 0x40023840 bit: 7 } width: 16 channels: 1 },
+        timer TIM14 @ 0x40002000 { ip: "stm32.tim.v1" clock: Apb1Timers clockGate: { register: 0x40023840 bit: 8 } width: 16 channels: 1 },
         # The ADC of the F2, F4 and F7, and the DAC; every F7 has all four.
         adc ADC1 @ 0x40012000 { ip: "stm32.adc.v2" clock: Pclk2 clockGate: { register: 0x40023844 bit: 8 } channels: 19 },
         adc ADC2 @ 0x40012100 { ip: "stm32.adc.v2" clock: Pclk2 clockGate: { register: 0x40023844 bit: 9 } channels: 16 },

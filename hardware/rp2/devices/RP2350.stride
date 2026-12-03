@@ -4,6 +4,7 @@
 
 import Gpio
 import ClockTree
+import Peripheral
 import CortexM33
 import QualityPolicy
 import PicoResources
@@ -155,6 +156,17 @@ device RP2350 {
             function: [ Sin,        Cos        ]
             target:   [ Sin@Direct, Cos@Direct ]
         }
+    ]
+    # Peripherals (pico-sdk rp2350 addressmap.h). UART and SPI count from
+    # clk_peri, I2C from clk_sys (RP2040 datasheet, "Clocks"); the bus
+    # side runs from clk_sys. pico-sdk takes them out of reset.
+    peripherals: [
+        uart UART0 @ 0x40070000 { ip: "rp.pl011.v1" clock: ClkSys kernelClock: ClkPeri clockNeeds: [clockNeed { per: "baud" atLeast: 16 why: "PL011: UARTCLK at least 16x baud" }] },
+        uart UART1 @ 0x40078000 { ip: "rp.pl011.v1" clock: ClkSys kernelClock: ClkPeri clockNeeds: [clockNeed { per: "baud" atLeast: 16 why: "PL011: UARTCLK at least 16x baud" }] },
+        spi SPI0 @ 0x40080000 { ip: "rp.pl022.v1" clock: ClkSys kernelClock: ClkPeri },
+        spi SPI1 @ 0x40088000 { ip: "rp.pl022.v1" clock: ClkSys kernelClock: ClkPeri },
+        i2c I2C0 @ 0x40090000 { ip: "rp.dw_i2c.v1" clock: ClkSys },
+        i2c I2C1 @ 0x40098000 { ip: "rp.dw_i2c.v1" clock: ClkSys }
     ]
     flashers: [
         openocd OpenOCD { target: "target/rp2350.cfg" },

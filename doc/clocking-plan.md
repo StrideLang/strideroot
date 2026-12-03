@@ -138,13 +138,28 @@ its kind needs, and programs read frequencies as constants.
   use it.
 - The F4 I2C blocks need 2 to 50 MHz.
 
+- `multiplier` nodes with `when`, for the STM32 APB timer clocks
+  (`Apb1Timers`, `Apb2Timers`, the G0's `Timpclk`), and the timer
+  peripherals that run from them;
+- `kernelClock` on peripherals: the G0's RCC_CCIPR muxes and RP2's
+  clk_peri. `selectInput` takes `nodes:` to write several muxes in one
+  write per register;
+- needs that scale with use, `clockNeed { per: "baud" atLeast: 16 }`, on
+  every uart, checked for the console at the board's baud rate on every
+  platform;
+- `PlatformClocks::<Node>` constants for every clock of the tree;
+- the RP2 devices' UART, SPI and I2C, and the AVR USARTs, as peripherals
+  with their clocks.
+
 **Left:**
 
-- needs on a kind (the defaults the instance narrows);
-- the uart's baud checks as data;
-- `kernelClock`, the `multiplier` node and the timer clocks;
-- `PlatformClocks` constants;
-- peripheral clocks on RP2 and AVR.
+- needs on a kind (the defaults the instance narrows). This needs the
+  hardware schema outside the resolver.
+- the baud error as a per-ip need;
+- G0 kernel muxes that share a field (I2C2 with I2S1), and TIM1SEL and
+  TIM15SEL;
+- USB peripherals with their 48 MHz need. Their accuracy check already
+  works.
 
 **Schema.**
 

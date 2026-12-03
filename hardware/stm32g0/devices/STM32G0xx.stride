@@ -102,7 +102,19 @@ device STM32G0xx {
             input: Hclk
             max: 64000000
             divide: clockField { values: [1, 2, 4, 8, 16] encode: [0, 4, 5, 6, 7] register: 0x40021008 shift: 12 width: 3 }
-        }
+        },
+        # TIMPCLK: PCLK, doubled unless the APB prescaler is 1 (RM0444,
+        # "Clocks").
+        multiplier Timpclk { input: Pclk factor: 2 when: { node: Pclk notEqual: 1 } },
+        # Kernel clocks: RCC_CCIPR (RM0444, reset 0: PCLK). I2C2 shares its
+        # field with I2S1 (I2C2I2S1SEL), so it is not a mux here and runs
+        # from PCLK, the reset choice.
+        mux Usart1Clock { inputs: [Pclk, Sysclk, Hsi16, Lse] selectField: clockField { register: 0x40021054 shift: 0 width: 2 encode: [0, 1, 2, 3] } },
+        mux Usart2Clock { inputs: [Pclk, Sysclk, Hsi16, Lse] selectField: clockField { register: 0x40021054 shift: 2 width: 2 encode: [0, 1, 2, 3] } },
+        mux Usart3Clock { inputs: [Pclk, Sysclk, Hsi16, Lse] selectField: clockField { register: 0x40021054 shift: 4 width: 2 encode: [0, 1, 2, 3] } },
+        mux Lpuart2Clock { inputs: [Pclk, Sysclk, Hsi16, Lse] selectField: clockField { register: 0x40021054 shift: 8 width: 2 encode: [0, 1, 2, 3] } },
+        mux Lpuart1Clock { inputs: [Pclk, Sysclk, Hsi16, Lse] selectField: clockField { register: 0x40021054 shift: 10 width: 2 encode: [0, 1, 2, 3] } },
+        mux I2c1Clock { inputs: [Pclk, Sysclk, Hsi16] selectField: clockField { register: 0x40021054 shift: 12 width: 2 encode: [0, 1, 2] } }
     ]
     clockSettings: [
         clockSetting Hsisys { divide: 1 },
@@ -112,6 +124,12 @@ device STM32G0xx {
         clockSetting PllQ { enable: off },
         clockSetting PllR { divide: 2 },
         clockSetting Sysclk { select: PllR },
+        clockSetting Usart1Clock { select: Pclk },
+        clockSetting Usart2Clock { select: Pclk },
+        clockSetting Usart3Clock { select: Pclk },
+        clockSetting Lpuart2Clock { select: Pclk },
+        clockSetting Lpuart1Clock { select: Pclk },
+        clockSetting I2c1Clock { select: Pclk },
         clockSetting Hclk { divide: 1 },
         clockSetting Pclk { divide: 1 }
     ]
@@ -129,7 +147,10 @@ device STM32G0xx {
         startClock { node: Hse },
         configurePll { node: MainPll with: [PllSource, PllP, PllQ, PllR] },
         setDividers { nodes: [Hsisys, Hclk, Pclk] },
-        selectInput { node: Sysclk }
+        selectInput { node: Sysclk },
+        # The peripherals' kernel clocks, written even when they keep PCLK,
+        # so the register always matches the settings.
+        selectInput { nodes: [Usart1Clock, Usart2Clock, Usart3Clock, Lpuart2Clock, Lpuart1Clock, I2c1Clock] }
     ]
 
     # stm32.gpio.v2 registers, the same offsets as the F2/F4/F7 (RM0444 7.4):
@@ -219,22 +240,34 @@ device STM32G0xx {
         # a FIFO and a clock prescaler (PRESC, /1 at reset). A driver for the
         # F7's runs it unchanged with the FIFO off. Each one's kernel clock is
         # PCLK at reset (RCC_CCIPR).
-        uart USART1 @ 0x40013800 { ip: "stm32.usart.v3" clock: Pclk clockGate: { register: 0x40021040 bit: 14 } },
-        uart USART2 @ 0x40004400 { ip: "stm32.usart.v3" clock: Pclk clockGate: { register: 0x4002103C bit: 17 } },
-        uart USART3 @ 0x40004800 { ip: "stm32.usart.v3" clock: Pclk clockGate: { register: 0x4002103C bit: 18 } },
-        uart USART4 @ 0x40004C00 { ip: "stm32.usart.v3" clock: Pclk clockGate: { register: 0x4002103C bit: 19 } },
-        uart USART5 @ 0x40005000 { ip: "stm32.usart.v3" clock: Pclk clockGate: { register: 0x4002103C bit: 8 } },
-        uart USART6 @ 0x40013C00 { ip: "stm32.usart.v3" clock: Pclk clockGate: { register: 0x4002103C bit: 9 } },
+        uart USART1 @ 0x40013800 { ip: "stm32.usart.v3" clock: Pclk kernelClock: Usart1Clock clockNeeds: [clockNeed { per: "baud" atLeast: 16 why: "RM0444 USART: 16x oversampling" }] clockGate: { register: 0x40021040 bit: 14 } },
+        uart USART2 @ 0x40004400 { ip: "stm32.usart.v3" clock: Pclk kernelClock: Usart2Clock clockNeeds: [clockNeed { per: "baud" atLeast: 16 why: "RM0444 USART: 16x oversampling" }] clockGate: { register: 0x4002103C bit: 17 } },
+        uart USART3 @ 0x40004800 { ip: "stm32.usart.v3" clock: Pclk kernelClock: Usart3Clock clockNeeds: [clockNeed { per: "baud" atLeast: 16 why: "RM0444 USART: 16x oversampling" }] clockGate: { register: 0x4002103C bit: 18 } },
+        uart USART4 @ 0x40004C00 { ip: "stm32.usart.v3" clock: Pclk clockNeeds: [clockNeed { per: "baud" atLeast: 16 why: "RM0444 USART: 16x oversampling" }] clockGate: { register: 0x4002103C bit: 19 } },
+        uart USART5 @ 0x40005000 { ip: "stm32.usart.v3" clock: Pclk clockNeeds: [clockNeed { per: "baud" atLeast: 16 why: "RM0444 USART: 16x oversampling" }] clockGate: { register: 0x4002103C bit: 8 } },
+        uart USART6 @ 0x40013C00 { ip: "stm32.usart.v3" clock: Pclk clockNeeds: [clockNeed { per: "baud" atLeast: 16 why: "RM0444 USART: 16x oversampling" }] clockGate: { register: 0x4002103C bit: 9 } },
         # Low-power UARTs: their BRR is 256 * clock / baud, so they are another
         # design.
-        uart LPUART1 @ 0x40008000 { ip: "stm32.lpuart.v1" clock: Pclk clockGate: { register: 0x4002103C bit: 20 } },
-        uart LPUART2 @ 0x40008400 { ip: "stm32.lpuart.v1" clock: Pclk clockGate: { register: 0x4002103C bit: 7 } },
+        uart LPUART1 @ 0x40008000 { ip: "stm32.lpuart.v1" clock: Pclk kernelClock: Lpuart1Clock clockNeeds: [clockNeed { per: "baud" atLeast: 3 why: "RM0444 LPUART: clock at least 3x baud" }] clockGate: { register: 0x4002103C bit: 20 } },
+        uart LPUART2 @ 0x40008400 { ip: "stm32.lpuart.v1" clock: Pclk kernelClock: Lpuart2Clock clockNeeds: [clockNeed { per: "baud" atLeast: 3 why: "RM0444 LPUART: clock at least 3x baud" }] clockGate: { register: 0x4002103C bit: 7 } },
         spi SPI1 @ 0x40013000 { ip: "stm32.spi.v2" clock: Pclk clockGate: { register: 0x40021040 bit: 12 } alsoAs: ["i2s"] },
         spi SPI2 @ 0x40003800 { ip: "stm32.spi.v2" clock: Pclk clockGate: { register: 0x4002103C bit: 14 } alsoAs: ["i2s"] },
         spi SPI3 @ 0x40003C00 { ip: "stm32.spi.v2" clock: Pclk clockGate: { register: 0x4002103C bit: 15 } },
-        i2c I2C1 @ 0x40005400 { ip: "stm32.i2c.v2" clock: Pclk clockGate: { register: 0x4002103C bit: 21 } },
+        i2c I2C1 @ 0x40005400 { ip: "stm32.i2c.v2" clock: Pclk kernelClock: I2c1Clock clockGate: { register: 0x4002103C bit: 21 } },
         i2c I2C2 @ 0x40005800 { ip: "stm32.i2c.v2" clock: Pclk clockGate: { register: 0x4002103C bit: 22 } },
         i2c I2C3 @ 0x40008800 { ip: "stm32.i2c.v2" clock: Pclk clockGate: { register: 0x4002103C bit: 23 } },
+        # Timers (RM0444 memory map, RCC_APBENR1/APBENR2 TIMxEN). TIM1 and
+        # TIM15 can also run from PLLQ (TIM1SEL, TIM15SEL); not described.
+        timer TIM1 @ 0x40012C00 { ip: "stm32.tim.v1" clock: Timpclk clockGate: { register: 0x40021040 bit: 11 } width: 16 channels: 4 },
+        timer TIM2 @ 0x40000000 { ip: "stm32.tim.v1" clock: Timpclk clockGate: { register: 0x4002103C bit: 0 } width: 32 channels: 4 },
+        timer TIM3 @ 0x40000400 { ip: "stm32.tim.v1" clock: Timpclk clockGate: { register: 0x4002103C bit: 1 } width: 16 channels: 4 },
+        timer TIM4 @ 0x40000800 { ip: "stm32.tim.v1" clock: Timpclk clockGate: { register: 0x4002103C bit: 2 } width: 16 channels: 4 },
+        timer TIM6 @ 0x40001000 { ip: "stm32.tim.v1" clock: Timpclk clockGate: { register: 0x4002103C bit: 4 } width: 16 channels: 0 },
+        timer TIM7 @ 0x40001400 { ip: "stm32.tim.v1" clock: Timpclk clockGate: { register: 0x4002103C bit: 5 } width: 16 channels: 0 },
+        timer TIM14 @ 0x40002000 { ip: "stm32.tim.v1" clock: Timpclk clockGate: { register: 0x40021040 bit: 15 } width: 16 channels: 1 },
+        timer TIM15 @ 0x40014000 { ip: "stm32.tim.v1" clock: Timpclk clockGate: { register: 0x40021040 bit: 16 } width: 16 channels: 2 },
+        timer TIM16 @ 0x40014400 { ip: "stm32.tim.v1" clock: Timpclk clockGate: { register: 0x40021040 bit: 17 } width: 16 channels: 1 },
+        timer TIM17 @ 0x40014800 { ip: "stm32.tim.v1" clock: Timpclk clockGate: { register: 0x40021040 bit: 18 } width: 16 channels: 1 },
         # The G0's ADC (sequencer, oversampler, its own calibration) and its
         # DAC are not the F2/F4/F7 designs.
         adc ADC1 @ 0x40012400 { ip: "stm32.adc.g0" clock: Pclk clockGate: { register: 0x40021040 bit: 20 } channels: 19 },

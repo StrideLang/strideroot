@@ -96,6 +96,7 @@ clockSettings: [
 | Kind | What it is | Its data | Its setting |
 |---|---|---|---|
 | `oscillator` | Fixed source inside the chip | `frequency` | `enable` |
+| `multiplier` | A fixed factor the hardware applies, maybe on a condition (STM32 APB timer clocks) | `input`, `factor`, `when: { node: Pclk1 notEqual: 1 }` | `enable` |
 | `crystalInput` | Pins for a crystal or a clock signal | `min`, `max`, `bypassBit`; the board gives `frequency`, `bypass`, `fitted` and `accuracy` | `enable` |
 | `externalClock` | A pin a board drives with a clock that feeds the tree directly (I2S_CKIN, a codec's MCLK) | `min`, `max`, `pin`; the board gives `frequency`, `fitted` and `accuracy` | `enable` |
 | `pll` | input / refDivider × multiplier | `input`, `refDivider`, `multiplier`, `vcoIn`, `vcoOut` | `refDivider`, `multiplier`, `enable` |
@@ -414,14 +415,42 @@ it never uses. Backends ask `peripheralClock(hw, tree, "I2C1")` for the
 node, its frequency, and any warnings. The STM32 console and I2C ports
 already do. The F4's I2C blocks carry their 2 to 50 MHz need this way.
 
+A need can scale with how the peripheral is used: `clockNeed { per: "baud"
+atLeast: 16 }` says the clock is at least 16 times the baud rate. It is
+checked where the build knows that value: `stride build` checks the
+console's peripheral at the board's `console.baud`, on every platform. Every
+uart in the library has its need: 16 on STM32 USARTs and RP2's PL011, 3 on
+the G0's LPUART (RM0444), 8 on the AVR USART in double speed.
+
+**Kernel clocks.** A peripheral whose own clock is not its bus clock names
+it as `kernelClock`: the G0's USART1/2/3, LPUART1/2 and I2C1 name their
+RCC_CCIPR muxes (`Usart2Clock`), and RP2's UARTs and SPIs name `ClkPeri`.
+`clock` stays the bus that `clockGate` turns on. The G0 sequence writes the
+kernel muxes in one `selectInput { nodes: [...] }`, so the register always
+matches the settings, even when they keep the reset choice (PCLK).
+
+**Timer clocks.** A `multiplier` node gives the STM32 rule that APB timers
+run at twice the bus clock unless its prescaler is 1: `multiplier
+Apb1Timers { input: Pclk1 factor: 2 when: { node: Pclk1 notEqual: 1 } }`
+(RM0090, RM0385; `Timpclk` on the G0, RM0444). The timer peripherals (TIM1
+to TIM14 on F4/F7, TIM1 to TIM17 on G0) name those nodes. TIMPRE is assumed
+reset.
+
+**Constants.** Every clock of the tree is a constant a program can read,
+`PlatformClocks::<Node>`, in Hz (`PlatformClocks::Apb1Timers`), besides
+`PlatformClockFrequency`, the core clock. The timer helpers in
+`Timer.stride` take whichever the timer counts.
+
 Still to come:
 
-- **Needs that depend on the program:**
-  - a uart's clock ≥ 16 × baud, with the baud error under a limit (the
-    console checks the 16× today in C++);
-  - I2S: a master clock that is a multiple of the sample rate.
 - **Needs on every kind, not just on instances:** the USB kind always needs
-  48 MHz. Today each instance lists its needs.
+  48 MHz. Today each instance lists its needs. A kind's defaults belong in
+  `Peripheral.stride`; reading them needs the hardware schema, which only
+  the hardware resolver loads.
+- **The baud error:** a uart's divider rounds the baud rate, and the error
+  should stay under a limit (2% for most receivers). That depends on each
+  ip's divider, so it is a per-ip need.
+- **I2S:** a master clock that is a multiple of the sample rate.
 - **Crystal accuracy on boards:** no board gives its crystal's ppm yet.
   The user manuals name the parts, but not their tolerance.
 - **Kernel clocks:** a peripheral with its own clock mux (G0 USART1SEL, the

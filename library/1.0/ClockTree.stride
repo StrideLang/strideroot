@@ -155,6 +155,8 @@ type _ClockNeedType {
 		typeProperty Max { name: "max" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "The highest clock it takes, in Hz" },
 		typeProperty Frequency { name: "frequency" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "The one frequency it needs, in Hz (USB: 48000000)" },
 		typeProperty Tolerance { name: "tolerance" allowedTypes: _IntLiteral default: 0 required: off meta: "How far from frequency it may be, in ppm (USB full speed: 2500)" },
+		typeProperty Per { name: "per" allowedTypes: _StringLiteral default: "" required: off meta: "A need that scales with how the peripheral is used: 'baud' for a uart. The build checks it where it knows the value (the console's baud)." },
+		typeProperty AtLeast { name: "atLeast" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "With per: the clock is at least this many times that value (16 for a uart's 16x oversampling)" },
 		typeProperty Why { name: "why" allowedTypes: _StringLiteral default: "" required: off meta: "Where the need comes from, quoted in the error: 'RM0090 I2C_CR2.FREQ: 2 to 50 MHz'" }
 	]
 	inherits: [_Base]
@@ -195,6 +197,17 @@ type _DividerType {
 	]
 	inherits: [_ClockNodeType]
 	meta: "A prescaler or a PLL output divider. A PLL output that can be turned off has an enableBit, and clockSetting { enable: off } turns it off."
+}
+
+type _MultiplierType {
+	typeName: "multiplier"
+	properties: [
+		typeProperty Input { name: "input" allowedTypes: _Any required: on meta: "The node that feeds it" },
+		typeProperty Factor { name: "factor" allowedTypes: _IntLiteral required: on meta: "What it multiplies by" },
+		typeProperty When { name: "when" allowedTypes: _Any default: none required: off meta: "When it multiplies: { node: Pclk1 notEqual: 1 } multiplies only while that divider's divide is not 1, and passes its input through otherwise" }
+	]
+	inherits: [_ClockNodeType]
+	meta: "A fixed multiplier the hardware applies, possibly on a condition: STM32 APB timer clocks run at twice the APB clock unless its prescaler is 1 (RM0090, RM0385, RM0444): multiplier Apb1Timers { input: Pclk1 factor: 2 when: { node: Pclk1 notEqual: 1 } }"
 }
 
 # Nodes with several inputs
@@ -265,10 +278,11 @@ type _SetDividersType {
 type _SelectInputType {
 	typeName: "selectInput"
 	properties: [
-		typeProperty Node { name: "node" allowedTypes: _Any required: on meta: "A mux with a selectField" }
+		typeProperty Node { name: "node" allowedTypes: _Any default: none required: off meta: "A mux with a selectField" },
+		typeProperty Nodes { name: "nodes" allowedTypes: constrainedList { allowed: [_Any] } default: [] required: off meta: "Several muxes, written together: one write per register (the STM32G0 kernel clock selects in RCC_CCIPR)" }
 	]
 	inherits: [_ClockStepType]
-	meta: "Writes a mux's choice, then waits for its statusField to read it back"
+	meta: "Writes a mux's choice (node:), or several (nodes:), then waits for each statusField to read it back"
 }
 
 type _SetWaitStatesType {

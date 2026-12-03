@@ -15,6 +15,12 @@
 #                        maxTop: 255 prescalers: TickPrescalers) >> TickPrescaler;
 #   TimerTop(clock: PlatformClockFrequency rate: 1000
 #            prescaler: TickPrescalers[TickPrescaler]) >> TickTop;
+#
+# clock is the clock the timer counts. On an AVR that is the core clock,
+# PlatformClockFrequency. Where the timers have their own clock, use the
+# node the device's timer peripheral names, which the hardware's clock tree
+# gives as PlatformClocks::<Node>: PlatformClocks::Apb1Timers for STM32F4
+# TIM2, which is twice APB1 unless APB1 is undivided.
 
 # The index of the smallest prescaler whose top fits the timer (1 to maxTop),
 # or -1 when none fits. The prescalers are listed smallest first.
