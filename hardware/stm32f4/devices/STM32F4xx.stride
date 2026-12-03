@@ -73,6 +73,10 @@ device STM32F4xx {
         divider Hclk {
             input: Sysclk
             max: 168000000
+            ratings: [
+                clockRating { level: Scale2 max: 144000000 },
+                clockRating { level: Scale1 max: 168000000 }
+            ]
             divide: clockField { values: [1, 2, 4, 8, 16, 64, 128, 256, 512] encode: [0, 8, 9, 10, 11, 12, 13, 14, 15] register: 0x40023808 shift: 4 width: 4 }
         },
         divider Pclk1 {
@@ -88,7 +92,18 @@ device STM32F4xx {
         # The timers' clocks: the APB clock, doubled unless its prescaler is
         # 1 (RM0090, "Clock tree", TIMPRE reset).
         multiplier Apb1Timers { input: Pclk1 factor: 2 when: { node: Pclk1 notEqual: 1 } },
-        multiplier Apb2Timers { input: Pclk2 factor: 2 when: { node: Pclk2 notEqual: 1 } }
+        multiplier Apb2Timers { input: Pclk2 factor: 2 when: { node: Pclk2 notEqual: 1 } },
+        # The core regulator's voltage scale (RM0090 3.5.1 and PWR_CR VOS,
+        # STM32F405/07/15/17): scale 2 runs HCLK up to 144 MHz, scale 1 (the
+        # reset value) up to 168 MHz. The F42x/F43x have two VOS bits and
+        # over-drive; their device gives its own levels.
+        regulator Vos {
+            selectField: clockField { register: 0x40007000 shift: 14 width: 1 }
+            levels: [
+                powerLevel Scale2 { value: 0 },
+                powerLevel Scale1 { value: 1 }
+            ]
+        }
     ]
     clockSettings: [
         clockSetting PllSource { select: Hsi },
@@ -100,13 +115,14 @@ device STM32F4xx {
         clockSetting Pclk1 { divide: 4 },
         clockSetting Pclk2 { divide: 2 }
     ]
-    # The order RM0090 6.3 gives: the regulator's voltage scale (PWR_CR VOS,
-    # 0x4000 for scale 1 on the F405/F407; 0xC000 on F42x/F446) needs PWR's clock; the PLL changes only while it is off; the
-    # flash gets its wait states (FLASH_ACR LATENCY, at 2.7 to 3.6 V) and
-    # the prefetch and caches on (PRFTEN | ICEN | DCEN) before the clock goes up; the prescalers before the switch.
+    # The order RM0090 6.3 gives: the regulator's voltage scale (the lowest
+    # that runs HCLK) needs PWR's clock; the PLL changes only while it is
+    # off; the flash gets its wait states (FLASH_ACR LATENCY, at 2.7 to 3.6
+    # V) and the prefetch and caches on (PRFTEN | ICEN | DCEN) before the
+    # clock goes up; the prescalers before the switch.
     clockSequence: [
         enableClockGate { peripheral: PWR },
-        writeRegister { register: 0x40007000 mask: 0xC000 value: 0x4000 meta: "PWR: voltage scale 1" },
+        setPowerLevel { node: Vos },
         startClock { node: Hse },
         configurePll { node: MainPll with: [PllSource, PllP, PllQ] },
         # RM0090 table 10 (F405/F407): the HCLK each wait state allows, by VDD.

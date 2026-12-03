@@ -22,8 +22,13 @@ device RP2040 {
     # PLL_USB makes 48 MHz (1200 MHz / 5 / 5). The PLLs' post dividers are
     # two dividers in a row. The SDK runs clk_sys from PLL_SYS undivided, so
     # ClkSys only divides by 1. Not described yet: the ROSC, the GPIN inputs,
-    # the clk_ref and clk_sys glitchless and aux muxes as two steps,
-    # fractional dividers, and the regulator voltage faster clocks need.
+    # the clk_ref and clk_sys glitchless and aux muxes as two steps, and
+    # fractional dividers.
+    # The core regulator (VREG VSEL): clk_sys and clk_peri run up to 133 MHz
+    # at the default 1.10 V, and up to 200 MHz at 1.15 V (RP2040 datasheet
+    # 2.15.3, "Clock Generators"). The SDK raises the voltage while it starts
+    # the clocks (SYS_CLK_VREG_VOLTAGE_MIN, pico-sdk 2.1 and later); VSEL
+    # 1011 is 1.10 V, 1100 is 1.15 V (2.10.6).
     coreClock: ClkSys
     clockTree: [
         crystalInput Xosc { min: 1000000 max: 15000000 },
@@ -47,8 +52,15 @@ device RP2040 {
         divider PllUsbOut { input: PllUsbPostDiv1 divide: clockField { min: 1 max: 7 } },
         mux ClkRef { inputs: [Xosc] },
         mux ClkSysSource { inputs: [ClkRef, PllSysOut, PllUsbOut, Xosc] },
-        divider ClkSys { input: ClkSysSource divide: clockField { values: [1] } max: 133000000 },
-        mux ClkPeri { inputs: [ClkSys, PllSysOut, PllUsbOut, Xosc] }
+        divider ClkSys {
+            input: ClkSysSource divide: clockField { values: [1] } max: 200000000
+            ratings: [clockRating { level: V110 max: 133000000 }, clockRating { level: V115 max: 200000000 }]
+        },
+        mux ClkPeri {
+            inputs: [ClkSys, PllSysOut, PllUsbOut, Xosc]
+            ratings: [clockRating { level: V110 max: 133000000 }, clockRating { level: V115 max: 200000000 }]
+        },
+        regulator Vreg { levels: [powerLevel V110 { value: 11 }, powerLevel V115 { value: 12 }] }
     ]
     clockSettings: [
         clockSetting ClkRef { select: Xosc },
@@ -73,7 +85,9 @@ device RP2040 {
         sdkDefine { name: "PLL_USB_VCO_FREQ_HZ" node: PllUsb },
         sdkDefine { name: "PLL_USB_POSTDIV1" node: PllUsbPostDiv1 factor: "divide" },
         sdkDefine { name: "PLL_USB_POSTDIV2" node: PllUsbOut factor: "divide" },
-        sdkDefine { name: "USB_CLK_HZ" node: PllUsbOut }
+        sdkDefine { name: "USB_CLK_HZ" node: PllUsbOut },
+        sdkDefine { name: "SYS_CLK_VREG_VOLTAGE_AUTO_ADJUST" value: 1 },
+        sdkDefine { name: "SYS_CLK_VREG_VOLTAGE_MIN" node: Vreg factor: "value" }
     ]
     memory: {
         flash: 2097152

@@ -37,7 +37,9 @@ Done:
   a peripheral's clock (`peripheralClock`), which the STM32 console and I2C
   ports use (part of stage 2);
 - crystal ranges on every device, and speed grades checked against the
-  datasheets. This corrected the ATmega2560 to 4.5 to 5.5 V only.
+  datasheets. This corrected the ATmega2560 to 4.5 to 5.5 V only;
+- power levels: STM32 voltage scaling and over-drive, the RP2 core
+  regulator (stage 3).
 
 Checked on hardware (2026-12-02), with the clocks as shipped:
 STM32F4DISCOVERY, STM32F746G-DISCO, NUCLEO-G0B1RE, Raspberry Pi Pico 2 and
@@ -224,6 +226,55 @@ name, and the timer helpers take their clock from the tree.
 **Goal.** Voltage scaling, over-drive and regulator levels become data with
 checks. The build picks the lowest level that runs the clocks, instead of
 `writeRegister` and `whenFaster`.
+
+**Done** (December 2026):
+
+- a `regulator` node with `powerLevel` entries (`value`, `steps`,
+  `finish`), `clockRating { level: }` and `waitStateTable { level: }`;
+- the evaluator picks the lowest level whose ratings hold, or the one
+  `clockSetting Vos { level: }` names. Its error names the node that rules
+  out each level.
+- `setPowerLevel` and `finishPowerLevel`, with order checks: the level is
+  entered before the clocks it limits change. The F7's over-drive needs
+  two steps, because RM0385 puts VOS before the PLL and over-drive after
+  it.
+- `sdkDefine` takes `factor: "value"` for a regulator and a fixed `value:`.
+- **Data:**
+  - STM32F405/F407 scales 1 and 2;
+  - STM32F7 scales 3 to 1 and over-drive (from 2.1 V);
+  - STM32G0 ranges 1 and 2, with their wait-state tables and the PLL and
+    HSE limits of RM0444 table 36;
+  - RP2040 at 1.10 V (133 MHz) and 1.15 V (200 MHz);
+  - RP2350 at 1.10 V (150 MHz).
+- No device writes its regulator with a bare `writeRegister` step. The F7's
+  over-drive bits are still `writeRegister` and `waitRegister`, but inside
+  its level's `finish`.
+- **Tests:**
+  - a made-up chip;
+  - the F7 at 216, 168 and 144 MHz, write for write against RM0385;
+  - the F4 at 144 MHz;
+  - the G0 at 16 MHz in range 2;
+  - the RP2040 at 200 MHz, which gives pico-sdk 1.15 V.
+
+**Left:**
+
+- **Not checked on hardware:**
+  - the G0's new PWR clock and VOS writes (the stock board stays in range
+    1);
+  - range 2;
+  - the F7 below 216 MHz;
+  - the RP2040 at 200 MHz.
+- **Not described yet:**
+  - the F42x/F43x/F446 levels;
+  - the F7's scale 2 with over-drive;
+  - the F7's APB limits for each scale (datasheet).
+- Every node with a clock counts toward the level, used or not. Counting
+  only the nodes the sequence starts would need the planner's notion of
+  "used" in the evaluator.
+- Over-drive could become typed (an enable and a ready bit, twice) instead
+  of register steps.
+
+The plan as it was written:
 
 **Schema.**
 

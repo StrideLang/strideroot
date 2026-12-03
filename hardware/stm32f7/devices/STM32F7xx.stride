@@ -72,6 +72,12 @@ device STM32F7xx {
         divider Hclk {
             input: Sysclk
             max: 216000000
+            ratings: [
+                clockRating { level: Scale3 max: 144000000 },
+                clockRating { level: Scale2 max: 168000000 },
+                clockRating { level: Scale1 max: 180000000 },
+                clockRating { level: OverDrive from: 2100 max: 216000000 }
+            ]
             divide: clockField { values: [1, 2, 4, 8, 16, 64, 128, 256, 512] encode: [0, 8, 9, 10, 11, 12, 13, 14, 15] register: 0x40023808 shift: 4 width: 4 }
         },
         divider Pclk1 {
@@ -87,7 +93,33 @@ device STM32F7xx {
         # The timers' clocks: the APB clock, doubled unless its prescaler is
         # 1 (RM0385, "Clock tree", TIMPRE reset).
         multiplier Apb1Timers { input: Pclk1 factor: 2 when: { node: Pclk1 notEqual: 1 } },
-        multiplier Apb2Timers { input: Pclk2 factor: 2 when: { node: Pclk2 notEqual: 1 } }
+        multiplier Apb2Timers { input: Pclk2 factor: 2 when: { node: Pclk2 notEqual: 1 } },
+        # The core regulator (RM0385 3.3.2 and 4.1.4, PWR_CR1 VOS): scale 3
+        # runs HCLK up to 144 MHz, scale 2 up to 168, scale 1 (the reset
+        # value) up to 180, and scale 1 with over-drive up to 216, which is
+        # not available below VDD 2.1 V. VOS is written while the PLL is off
+        # and applies once it runs. Over-drive is entered after the PLL is on
+        # and before the switch to it (RM0385 4.1.4, "Entering Over-drive
+        # mode"). Scale 2 with over-drive (180 MHz) is not described. The
+        # datasheet's APB limits for each scale are not entered: Pclk1 and
+        # Pclk2 keep the over-drive maximums.
+        regulator Vos {
+            selectField: clockField { register: 0x40007000 shift: 14 width: 2 }
+            levels: [
+                powerLevel Scale3 { value: 1 },
+                powerLevel Scale2 { value: 2 },
+                powerLevel Scale1 { value: 3 },
+                powerLevel OverDrive {
+                    value: 3
+                    finish: [
+                        writeRegister { register: 0x40007000 mask: 0x10000 value: 0x10000 meta: "PWR: over-drive on (ODEN)" },
+                        waitRegister { register: 0x40007004 mask: 0x10000 value: 0x10000 meta: "PWR: wait until ready (ODRDY)" },
+                        writeRegister { register: 0x40007000 mask: 0x20000 value: 0x20000 meta: "PWR: switch to over-drive (ODSWEN)" },
+                        waitRegister { register: 0x40007004 mask: 0x20000 value: 0x20000 meta: "PWR: wait until switched (ODSWRDY)" }
+                    ]
+                }
+            ]
+        }
     ]
     clockSettings: [
         clockSetting PllSource { select: Hsi },
@@ -99,26 +131,18 @@ device STM32F7xx {
         clockSetting Pclk1 { divide: 4 },
         clockSetting Pclk2 { divide: 2 }
     ]
-    # The order RM0385 5.3 gives: the regulator's voltage scale (PWR_CR1 VOS,
-    # 0xC000 for scale 1) needs PWR's clock; the PLL changes only while it is off; above 180 MHz the regulator
-    # switches to over-drive; the
+    # The order RM0385 5.3 gives: the regulator's voltage scale needs PWR's
+    # clock and is written while the PLL is off; the PLL changes only while
+    # it is off; over-drive, when the level has it, once the PLL runs; the
     # flash gets its wait states (FLASH_ACR LATENCY, at 2.7 to 3.6 V) and
-    # prefetch and the ART accelerator on (PRFTEN | ARTEN) before the clock goes up; the prescalers before the switch.
+    # prefetch and the ART accelerator on (PRFTEN | ARTEN) before the clock
+    # goes up; the prescalers before the switch.
     clockSequence: [
         enableClockGate { peripheral: PWR },
-        writeRegister { register: 0x40007000 mask: 0xC000 value: 0xC000 meta: "PWR: voltage scale 1" },
+        setPowerLevel { node: Vos },
         startClock { node: Hse },
         configurePll { node: MainPll with: [PllSource, PllP, PllQ] },
-        whenFaster {
-            clock: Hclk
-            above: 180000000
-            steps: [
-                writeRegister { register: 0x40007000 mask: 0x10000 value: 0x10000 meta: "PWR: over-drive on (ODEN)" },
-                waitRegister { register: 0x40007004 mask: 0x10000 value: 0x10000 meta: "PWR: wait until ready (ODRDY)" },
-                writeRegister { register: 0x40007000 mask: 0x20000 value: 0x20000 meta: "PWR: switch to over-drive (ODSWEN)" },
-                waitRegister { register: 0x40007004 mask: 0x20000 value: 0x20000 meta: "PWR: wait until switched (ODSWRDY)" }
-            ]
-        },
+        finishPowerLevel { node: Vos },
         # RM0385 table 5, the 2.7 to 3.6 V row. The lower rows are not
         # described yet, so a board below 2.7 V is an error until they are.
         setWaitStates {

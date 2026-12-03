@@ -152,9 +152,11 @@ The rules:
 | `setDividers { nodes: [Hclk, Pclk1, Pclk2] }` | Writes the dividers' codes |
 | `selectInput { node: Sysclk }` | Writes the mux's choice and waits for `statusField` to read it back |
 | `enableClockGate { peripheral: PWR }` | Turns on a peripheral's `clockGate` and waits until it reads back |
-| `writeRegister { register: mask: value: meta: }`, `waitRegister { ... }` | A write or a wait the tree has no node for yet, such as the voltage scale |
-| `whenFaster { clock: Hclk above: 180000000 steps: [...] }` | Steps only some speeds need, such as STM32F7 over-drive |
-| `sdkDefine { name: "SYS_CLK_HZ" node: ClkSys }`, `sdkDefine { name: "PLL_SYS_POSTDIV1" node: PllSysPostDiv1 factor: "divide" }` | For a framework whose SDK starts the clocks: a compile definition that carries a node's frequency, or one of its settings, to the SDK. It writes no register. |
+| `setPowerLevel { node: Vos }` | Writes the chosen power level's `value` to the regulator's `selectField`, then takes the level's `steps` (see Power levels) |
+| `finishPowerLevel { node: Vos }` | Takes the chosen level's `finish` steps, such as STM32F7 over-drive once the PLL runs |
+| `writeRegister { register: mask: value: meta: }`, `waitRegister { ... }` | A write or a wait the tree has no node or step for |
+| `whenFaster { clock: Hclk above: 180000000 steps: [...] }` | Steps only some speeds need. No device uses it since power levels came. |
+| `sdkDefine { name: "SYS_CLK_HZ" node: ClkSys }`, `sdkDefine { name: "PLL_SYS_POSTDIV1" node: PllSysPostDiv1 factor: "divide" }`, `sdkDefine { name: "SYS_CLK_VREG_VOLTAGE_MIN" node: Vreg factor: "value" }`, `sdkDefine { name: "SYS_CLK_VREG_VOLTAGE_AUTO_ADJUST" value: 1 }` | For a framework whose SDK starts the clocks: a compile definition that carries a node's frequency, one of its settings, a regulator's level, or a fixed value to the SDK. It writes no register. |
 
 A step for a node that isn't used does nothing. A node is used when a path
 reaches it from `coreClock`, or from a node that `setDividers` or
@@ -296,6 +298,82 @@ Data so far:
 The AVR speed grades are steps on the safe side of the datasheet's straight
 line between its points.
 
+## Power levels
+
+Many chips run their core from a regulator whose output can be lowered to
+save power: STM32 voltage scaling, the F7's over-drive, the RP2040's VREG.
+A lower level allows slower clocks. A `regulator` node in the tree lists
+the levels, lowest first, and the clocks they limit say so with
+`clockRating { level: }`:
+
+```stride
+divider Hclk {
+    ...
+    max: 216000000
+    ratings: [
+        clockRating { level: Scale3 max: 144000000 },
+        clockRating { level: Scale2 max: 168000000 },
+        clockRating { level: Scale1 max: 180000000 },
+        clockRating { level: OverDrive from: 2100 max: 216000000 }
+    ]
+},
+regulator Vos {
+    selectField: clockField { register: 0x40007000 shift: 14 width: 2 }
+    levels: [
+        powerLevel Scale3 { value: 1 },
+        powerLevel Scale2 { value: 2 },
+        powerLevel Scale1 { value: 3 },
+        powerLevel OverDrive { value: 3 finish: [ ...ODEN, ODRDY, ODSWEN, ODSWRDY... ] }
+    ]
+}
+```
+
+The rules:
+
+- **The build picks the lowest level whose ratings hold for every node
+  with a clock.**
+  - A level a node gives no rating for doesn't limit it.
+  - A level rating with `from:` or `to:` exists only on those voltages:
+    over-drive needs VDD of 2.1 V or more.
+  - Every node with a clock counts, used or not. To let a G0 running from
+    HSI16 use range 2, turn the PLL off (`clockSetting MainPll { enable:
+    off }`).
+- **A project can name the level** with `clockSetting Vos { level: Scale1
+  }`. It is checked like any other: "clockSetting Vos { level: Scale1 }
+  can't run these clocks (Scale1: Hclk is 216 MHz, above its max of 180 MHz
+  at Scale1)".
+- **When no level runs the clocks, the error names the node that rules out
+  each one:** "no power level of Vos runs these clocks (Scale3: Hclk is 216
+  MHz, above its max of 144 MHz at Scale3; ...; OverDrive: Hclk at
+  OverDrive has nothing for vdd 1.9 V (it covers 2.1 V and up))".
+- **Wait-state tables can be per level:** `waitStateTable { level: Range2
+  upTo: [8000000, 16000000] }` applies only at range 2.
+- **Entering a level:**
+  - `setPowerLevel` writes the level's `value` and takes its `steps` (the
+    G0 waits for VOSF in range 1).
+  - `finishPowerLevel` takes its `finish` steps, for what the level needs
+    later in the sequence. The F7's over-drive comes after the PLL is on
+    and before the switch to it (RM0385 4.1.4).
+- **An SDK can set the level instead.** The RP2 regulators have no
+  `selectField`. Their level's `value` reaches pico-sdk as
+  `SYS_CLK_VREG_VOLTAGE_MIN`, which raises VREG while it starts the clocks.
+  So a 200 MHz RP2040 gets 1.15 V.
+- **Names are reserved:** a level's register value is `value:`, because
+  `code:` is the parser's property for a module's code.
+
+Data so far:
+
+| Device | Levels | Source |
+|---|---|---|
+| STM32F405/F407 (the F4 family file) | Scale2 (HCLK 144 MHz), Scale1 (168) | RM0090 3.5.1, PWR_CR VOS |
+| STM32F7 | Scale3 (144), Scale2 (168), Scale1 (180), OverDrive (216, from 2.1 V) | RM0385 3.3.2, 4.1.4 |
+| STM32G0 | Range2 (SYSCLK 16, HSE 16, VCO 128, P 40, Q 32, R 16), Range1 (64; P 122, Q 128) | RM0444 4.1.4, table 36; wait states table 13 |
+| RP2040 | V110 (clk_sys and clk_peri 133 MHz), V115 (200) | RP2040 datasheet 2.15.3, 2.10.6 |
+| RP2350 | V110 (150) | RP2350 datasheet |
+
+Not described: the F42x/F43x/F446 levels (two VOS bits and over-drive), the
+F7's scale 2 with over-drive, and the F7's APB limits for each scale.
+
 ## What the build checks
 
 On the tree itself, whatever the settings:
@@ -352,6 +430,18 @@ chip:
   clock comes before every step that changes a node on that clock's path:
   "setWaitStates Sysclk comes after selectInput Sysclk, which changes
   Sysclk; prepare for a clock before it goes up".
+- **Every regulator's level is entered,** by `setPowerLevel` or by an
+  `sdkDefine` that names it. A level with `finish` steps needs a
+  `finishPowerLevel` after its `setPowerLevel`.
+- **The level comes before the clocks it limits change.** `setPowerLevel`
+  and `finishPowerLevel` come before:
+  - any `setDividers` or `selectInput` on the path of a node with a level
+    rating;
+  - any step that starts such a node.
+
+  For example: "setPowerLevel Core comes after selectInput Sysclk, which
+  changes Sysclk; enter the power level before the clocks it limits
+  change".
 
 And step by step:
 
@@ -374,12 +464,13 @@ no frequency ...".
 ## Trees so far
 
 - **STM32F4, F7 and G0:** complete, with registers and sequences.
-  - The F7 sequence switches to over-drive above 180 MHz.
+  - Their regulators have power levels (see Power levels). The F7 enters
+    over-drive only at its top level.
   - The G0 tree has HSISYS, LSI and LSE, and PLL outputs P and Q that are
     off. LSI and LSE have no registers yet.
 - **RP2040 and RP2350:** XOSC, PLL_SYS and PLL_USB with their two post
-  dividers in a row, clk_ref, clk_sys and clk_peri. pico-sdk starts them
-  from `sdkDefine` steps.
+  dividers in a row, clk_ref, clk_sys and clk_peri, and the core regulator.
+  pico-sdk starts them from `sdkDefine` steps.
 - **ATmega328P and ATmega2560:** the RC oscillators, the crystal, the CKSEL
   mux and the CLKPR divider. Their speed grades and crystal ranges come from
   the datasheets (42735 and 2549Q). The ATmega2560 runs only at 4.5 to 5.5
@@ -469,7 +560,7 @@ The node kinds were chosen so that these designs need data, not new C++.
 |---|---|---|
 | AVR | Source chosen by fuses (CKSEL, CKDIV8). CLKPR needs a timed write (CLKPCE, then the value within 4 cycles). | A field that a fuse writes. A timed-write step. |
 | STM32F4/F7 | AHB codes that aren't linear (no ÷32). APB timer clocks run at twice the APB clock when its divider isn't 1. | `values` with `encode` (done). A `multiplier` node whose factor depends on a condition. |
-| STM32H7 | Fractional PLL N. An enable on each output. Limits that depend on the voltage scale. Kernel-clock muxes in peripherals. | Fractional factors, limits per power level, peripherals that refer to a mux |
+| STM32H7 | Fractional PLL N. An enable on each output. Limits that depend on the voltage scale. Kernel-clock muxes in peripherals. | Fractional factors. Limits per power level (done). Peripherals that refer to a mux (`kernelClock`, done). |
 | RP2040/RP2350 | Two post dividers in a row. Glitchless plus aux muxes. int.frac dividers. | Two dividers (done). The order the muxes switch in, as steps. Fractional factors. |
 | SAMD21/51 | GCLK generators: any source to any generator, any peripheral to any generator. DFLL48M locks to a reference clock. Writes wait for a sync-busy bit. | Muxes in front of each consumer, a PLL that has a reference clock, `waitRegister` |
 | i.MX RT | PFDs that give f × 18 / N. Clock roots made of a mux and a divider. | A factor that is a numerator over the register value |
@@ -481,10 +572,6 @@ The node kinds were chosen so that these designs need data, not new C++.
 
 In brief; `clocking-plan.md` plans each stage in detail.
 
-- **Power levels.** The voltage scale and over-drive are raw register steps
-  today (`writeRegister`, `whenFaster`). They should become a `regulator`
-  with levels, each with its own node limits and register codes, so the
-  build picks the lowest level that runs the clocks.
 - **Requests and the solver.** A project names frequencies and the compiler
   finds the settings:
 
@@ -543,13 +630,15 @@ board, and its register writes to equal the old `clock_init()`'s.
    tree on every platform. RP2 clocks reach pico-sdk as `sdkDefine` steps.
 5. **(done)** Supplies: named rails, `supplyLimits`, `clockRating` and
    `waitStateTable`.
+6. **(done)** Power levels: `regulator` nodes, ratings and wait-state tables
+   per level, `setPowerLevel` and `finishPowerLevel`
+   (`clocking-plan.md` stage 3).
 
 The rest is planned in `clocking-plan.md`:
 
 - hardware checks;
 - board facts beyond the supply;
 - consumers;
-- power levels;
 - the compiler emitting the start-up;
 - more step kinds;
 - the solver;

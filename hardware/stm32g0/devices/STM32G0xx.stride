@@ -47,6 +47,7 @@ device STM32G0xx {
         oscillator Lsi { frequency: 32000 },
         crystalInput Hse {
             min: 4000000 max: 48000000
+            ratings: [clockRating { level: Range2 max: 16000000 }]
             enableBit: { register: 0x40021000 bit: 16 }
             readyBit: { register: 0x40021000 bit: 17 }
             bypassBit: { register: 0x40021000 bit: 18 }
@@ -68,28 +69,39 @@ device STM32G0xx {
             multiplier: clockField { min: 8 max: 86 register: 0x4002100C shift: 8 width: 7 }
             vcoIn: { min: 2660000 max: 16000000 }
             vcoOut: { min: 64000000 max: 344000000 }
+            ratings: [clockRating { level: Range2 max: 128000000 }]
             enableBit: { register: 0x40021000 bit: 24 }
             readyBit: { register: 0x40021000 bit: 25 }
         },
         divider PllP {
             input: MainPll
+            ratings: [
+                clockRating { level: Range1 max: 122000000 },
+                clockRating { level: Range2 max: 40000000 }
+            ]
             divide: clockField { min: 2 max: 32 offset: 1 register: 0x4002100C shift: 17 width: 5 }
             enableBit: { register: 0x4002100C bit: 16 }
         },
         divider PllQ {
             input: MainPll
+            ratings: [
+                clockRating { level: Range1 max: 128000000 },
+                clockRating { level: Range2 max: 32000000 }
+            ]
             divide: clockField { min: 2 max: 8 offset: 1 register: 0x4002100C shift: 25 width: 3 }
             enableBit: { register: 0x4002100C bit: 24 }
         },
         divider PllR {
             input: MainPll
             max: 64000000
+            ratings: [clockRating { level: Range2 max: 16000000 }]
             divide: clockField { min: 2 max: 8 offset: 1 register: 0x4002100C shift: 29 width: 3 }
             enableBit: { register: 0x4002100C bit: 28 }
         },
         mux Sysclk {
             inputs: [Hsisys, Hse, PllR, Lsi, Lse]
             max: 64000000
+            ratings: [clockRating { level: Range2 max: 16000000 }]
             selectField: clockField { register: 0x40021008 shift: 0 width: 3 encode: [0, 1, 2, 3, 4] }
             statusField: clockField { register: 0x40021008 shift: 3 width: 3 }
         },
@@ -114,7 +126,23 @@ device STM32G0xx {
         mux Usart3Clock { inputs: [Pclk, Sysclk, Hsi16, Lse] selectField: clockField { register: 0x40021054 shift: 4 width: 2 encode: [0, 1, 2, 3] } },
         mux Lpuart2Clock { inputs: [Pclk, Sysclk, Hsi16, Lse] selectField: clockField { register: 0x40021054 shift: 8 width: 2 encode: [0, 1, 2, 3] } },
         mux Lpuart1Clock { inputs: [Pclk, Sysclk, Hsi16, Lse] selectField: clockField { register: 0x40021054 shift: 10 width: 2 encode: [0, 1, 2, 3] } },
-        mux I2c1Clock { inputs: [Pclk, Sysclk, Hsi16] selectField: clockField { register: 0x40021054 shift: 12 width: 2 encode: [0, 1, 2] } }
+        mux I2c1Clock { inputs: [Pclk, Sysclk, Hsi16] selectField: clockField { register: 0x40021054 shift: 12 width: 2 encode: [0, 1, 2] } },
+        # The core regulator (RM0444 4.1.4, PWR_CR1 VOS): range 2 runs
+        # SYSCLK up to 16 MHz, range 1 (the reset value) up to 64 MHz. Each
+        # range limits HSE and the PLL too (RM0444 table 36: HSE 16 MHz, VCO
+        # 128 MHz, P 40, Q 32, R 16 in range 2; P 122, Q 128 in range 1).
+        # Flash can't be written or erased in range 2; a program that writes
+        # it sets clockSetting Vos { level: Range1 }.
+        regulator Vos {
+            selectField: clockField { register: 0x40007000 shift: 9 width: 2 }
+            levels: [
+                powerLevel Range2 { value: 2 },
+                powerLevel Range1 {
+                    value: 1
+                    steps: [waitRegister { register: 0x40007014 mask: 0x400 value: 0 meta: "PWR: wait until the regulator is in range 1 (VOSF)" }]
+                }
+            ]
+        }
     ]
     clockSettings: [
         clockSetting Hsisys { divide: 1 },
@@ -133,17 +161,25 @@ device STM32G0xx {
         clockSetting Hclk { divide: 1 },
         clockSetting Pclk { divide: 1 }
     ]
-    # Flash wait states first (RM0444 3.3.4, range 1: 0 up to 24 MHz, 1 up to
-    # 48 MHz, 2 up to 64 MHz), with prefetch and the instruction cache on
-    # (PRFTEN | ICEN). The write keeps FLASH_ACR's other bits, among them
-    # DBG_SWEN, which keeps the debugger connected.
+    # PWR's clock, then the flash wait states (RM0444 3.3.4 table 13: range
+    # 1: 0 up to 24 MHz, 1 up to 48 MHz, 2 up to 64 MHz; range 2: 0 up to 8
+    # MHz, 1 up to 16 MHz), with prefetch and the instruction cache on
+    # (PRFTEN | ICEN), then the regulator's range: the order RM0444 4.1.4
+    # gives for going to range 2, and safe for range 1, the reset value. The
+    # FLASH_ACR write keeps its other bits, among them DBG_SWEN, which keeps
+    # the debugger connected.
     clockSequence: [
+        enableClockGate { peripheral: PWR },
         setWaitStates {
             clock: Hclk
-            upTo: [24000000, 48000000, 64000000]
+            tables: [
+                waitStateTable { level: Range1 upTo: [24000000, 48000000, 64000000] },
+                waitStateTable { level: Range2 upTo: [8000000, 16000000] }
+            ]
             field: clockField { register: 0x40022000 shift: 0 width: 3 }
             alsoSet: 0x0300
         },
+        setPowerLevel { node: Vos },
         startClock { node: Hse },
         configurePll { node: MainPll with: [PllSource, PllP, PllQ, PllR] },
         setDividers { nodes: [Hsisys, Hclk, Pclk] },

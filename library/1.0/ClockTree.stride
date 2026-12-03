@@ -100,25 +100,27 @@ type _ClockRatingType {
 	typeName: "clockRating"
 	properties: [
 		typeProperty Supply { name: "supply" allowedTypes: _StringLiteral default: "vdd" required: off meta: "The rail, a key of the hardware's supplies" },
+		typeProperty Level { name: "level" allowedTypes: _Any default: none required: off meta: "A power level of the tree's regulator: the limits hold at that level, and the build picks the lowest level whose limits hold for every node. A level a node gives no entry for doesn't limit it." },
 		typeProperty From { name: "from" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "Lowest voltage it covers, in mV" },
 		typeProperty To { name: "to" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "Highest voltage it covers, in mV" },
 		typeProperty Min { name: "min" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "Lowest frequency in Hz at those voltages" },
 		typeProperty Max { name: "max" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "Highest frequency in Hz at those voltages" }
 	]
 	inherits: [_Base]
-	meta: "A node's frequency limits on part of a supply's range, from the datasheet's speed grades or operating conditions: clockRating { supply: 'vdd' from: 2700 to: 4499 max: 10000000 }. The first entry that holds the board's voltage applies; a voltage no entry holds is an error."
+	meta: "A node's frequency limits on part of a supply's range, from the datasheet's speed grades or operating conditions: clockRating { supply: 'vdd' from: 2700 to: 4499 max: 10000000 }. The first entry that holds the board's voltage applies; a voltage no entry holds is an error. With level:, the limits of a power level: clockRating { level: Scale3 max: 144000000 }; from: and to: then say on which voltages the level exists at all."
 }
 
 type _WaitStateTableType {
 	typeName: "waitStateTable"
 	properties: [
 		typeProperty Supply { name: "supply" allowedTypes: _StringLiteral default: "vdd" required: off meta: "The rail, a key of the hardware's supplies" },
+		typeProperty Level { name: "level" allowedTypes: _Any default: none required: off meta: "A power level of the tree's regulator: the table applies only at that level (STM32G0 range 1 and range 2)" },
 		typeProperty From { name: "from" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "Lowest voltage it covers, in mV" },
 		typeProperty To { name: "to" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "Highest voltage it covers, in mV" },
 		typeProperty UpTo { name: "upTo" allowedTypes: constrainedList { allowed: [_IntLiteral] } required: on meta: "The highest frequency for 0, 1, 2, ... wait states at those voltages" }
 	]
 	inherits: [_Base]
-	meta: "One row of a datasheet's wait-state table, for part of a supply's range"
+	meta: "One row of a datasheet's wait-state table, for part of a supply's range, and for one power level when it gives level:"
 }
 
 # Sources
@@ -222,6 +224,31 @@ type _MuxType {
 	meta: "Picks one of its inputs (STM32 SYSCLK switch, PLL source, AVR CKSEL fuses)"
 }
 
+# The core's regulator. It is not a clock, but it is part of the tree so
+# that ratings and steps can name its levels. The build picks the lowest
+# level whose ratings hold for every node (clockRating { level: }), unless
+# a clockSetting names one.
+type _PowerLevelType {
+	typeName: "powerLevel"
+	properties: [
+		typeProperty Value { name: "value" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "What enters it: written to the regulator's selectField by setPowerLevel, or handed to an SDK by sdkDefine { factor: 'value' } (STM32 VOS: 1 for scale 3; RP2040 VSEL: 12 for 1.15 V)" },
+		typeProperty Steps { name: "steps" allowedTypes: constrainedList { allowed: [_Any] } default: [] required: off meta: "Steps setPowerLevel takes after it writes the value: waiting for the regulator (STM32G0 VOSF)" },
+		typeProperty Finish { name: "finish" allowedTypes: constrainedList { allowed: [_Any] } default: [] required: off meta: "Steps finishPowerLevel takes, later in the sequence, for what the level needs once a PLL runs (STM32F7 over-drive: ODEN, ODRDY, ODSWEN, ODSWRDY)" }
+	]
+	inherits: [_Base]
+	meta: "One level of a regulator, named, in a regulator's levels from the lowest to the highest"
+}
+
+type _RegulatorType {
+	typeName: "regulator"
+	properties: [
+		typeProperty Levels { name: "levels" allowedTypes: constrainedList { allowed: [_Any] } required: on meta: "Its powerLevel entries, lowest first: the first whose ratings hold is chosen" },
+		typeProperty SelectField { name: "selectField" allowedTypes: _Any default: none required: off meta: "Where a level's value is written, a clockField (STM32 PWR_CR VOS). Without one, nothing is written: an SDK sets the level (sdkDefine)." }
+	]
+	inherits: [_Base]
+	meta: "The core supply's regulator and its power levels (STM32 voltage scaling and over-drive, RP2040 VREG): regulator Vos { selectField: clockField { register: 0x40007000 shift: 14 width: 2 } levels: [powerLevel Scale3 { value: 1 }, powerLevel Scale1 { value: 3 }] }"
+}
+
 # What the chip does
 type _ClockSettingType {
 	typeName: "clockSetting"
@@ -230,7 +257,8 @@ type _ClockSettingType {
 		typeProperty Select { name: "select" allowedTypes: _Any default: none required: off meta: "A mux's input, by name" },
 		typeProperty Divide { name: "divide" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "A divider's value" },
 		typeProperty RefDivider { name: "refDivider" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "A PLL's input divider" },
-		typeProperty Multiplier { name: "multiplier" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "A PLL's multiplier" }
+		typeProperty Multiplier { name: "multiplier" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "A PLL's multiplier" },
+		typeProperty Level { name: "level" allowedTypes: _Any default: none required: off meta: "A regulator's level, by name, instead of the lowest one that runs the clocks: clockSetting Vos { level: Scale1 }" }
 	]
 	inherits: [_Base]
 	meta: "How one node of the clock tree is set, named like the node: clockSetting MainPll { refDivider: 16 multiplier: 336 }. A layer above changes only the keys it gives."
@@ -307,6 +335,24 @@ type _EnableClockGateType {
 	meta: "Turns on a peripheral's clock and waits until the bit reads back"
 }
 
+type _SetPowerLevelType {
+	typeName: "setPowerLevel"
+	properties: [
+		typeProperty Node { name: "node" allowedTypes: _Any required: on meta: "A regulator" }
+	]
+	inherits: [_ClockStepType]
+	meta: "Enters the chosen power level: writes its value to the regulator's selectField, then takes its steps. Put it before any step that changes a clock whose ratings depend on the level."
+}
+
+type _FinishPowerLevelType {
+	typeName: "finishPowerLevel"
+	properties: [
+		typeProperty Node { name: "node" allowedTypes: _Any required: on meta: "A regulator" }
+	]
+	inherits: [_ClockStepType]
+	meta: "Takes the chosen level's finish steps (STM32F7 over-drive, after the PLL runs and before the clock goes up)"
+}
+
 type _WriteRegisterType {
 	typeName: "writeRegister"
 	properties: [
@@ -315,7 +361,7 @@ type _WriteRegisterType {
 		typeProperty Value { name: "value" allowedTypes: _IntLiteral required: on meta: "Their new value" }
 	]
 	inherits: [_ClockStepType]
-	meta: "A read-modify-write the tree has no node for yet, such as the regulator's voltage scale"
+	meta: "A read-modify-write the tree has no node or step for"
 }
 
 type _WaitRegisterType {
@@ -344,8 +390,9 @@ type _SdkDefineType {
 	typeName: "sdkDefine"
 	properties: [
 		typeProperty Name { name: "name" allowedTypes: _StringLiteral required: on meta: "The definition, e.g. 'SYS_CLK_HZ'" },
-		typeProperty Node { name: "node" allowedTypes: _Any required: on meta: "The node it comes from" },
-		typeProperty Factor { name: "factor" allowedTypes: constrainedEntity { allowed: [_StringLiteral, _NoneLiteral] } default: none required: off meta: "A setting of the node ('divide', 'refDivider', 'multiplier'); without one, its frequency in Hz" }
+		typeProperty Node { name: "node" allowedTypes: _Any default: none required: off meta: "The node it comes from" },
+		typeProperty Factor { name: "factor" allowedTypes: constrainedEntity { allowed: [_StringLiteral, _NoneLiteral] } default: none required: off meta: "A setting of the node ('divide', 'refDivider', 'multiplier'; 'value' for a regulator's chosen level); without one, its frequency in Hz" },
+		typeProperty Value { name: "value" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "A fixed value instead of a node's, for a switch the SDK needs to use the others (SYS_CLK_VREG_VOLTAGE_AUTO_ADJUST: 1)" }
 	]
 	inherits: [_ClockStepType]
 	meta: "For a framework whose SDK starts the clocks (pico-sdk): a compile definition that carries the tree's setting to it, e.g. sdkDefine { name: 'SYS_CLK_HZ' node: ClkSys }. A sequence of sdkDefine steps writes no register itself."

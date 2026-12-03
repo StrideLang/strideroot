@@ -22,8 +22,8 @@ device RP2350 {
     # PLL_USB makes 48 MHz (1200 MHz / 5 / 5). The PLLs' post dividers are
     # two dividers in a row. The SDK runs clk_sys from PLL_SYS undivided, so
     # ClkSys only divides by 1. Not described yet: the ROSC, the GPIN inputs,
-    # the clk_ref and clk_sys glitchless and aux muxes as two steps,
-    # fractional dividers, and the regulator voltage faster clocks need.
+    # the clk_ref and clk_sys glitchless and aux muxes as two steps, and
+    # fractional dividers.
     coreClock: ClkSys
     clockTree: [
         # pico-sdk (hardware_xosc/xosc.c) accepts 1 to 50 MHz on XIN, and
@@ -50,8 +50,16 @@ device RP2350 {
         divider PllUsbOut { input: PllUsbPostDiv1 divide: clockField { min: 1 max: 7 } },
         mux ClkRef { inputs: [Xosc] },
         mux ClkSysSource { inputs: [ClkRef, PllSysOut, PllUsbOut, Xosc] },
-        divider ClkSys { input: ClkSysSource divide: clockField { values: [1] } max: 150000000 },
-        mux ClkPeri { inputs: [ClkSys, PllSysOut, PllUsbOut, Xosc] }
+        divider ClkSys {
+            input: ClkSysSource divide: clockField { values: [1] } max: 150000000
+            ratings: [clockRating { level: V110 max: 150000000 }]
+        },
+        mux ClkPeri { inputs: [ClkSys, PllSysOut, PllUsbOut, Xosc] },
+        # The core regulator: clk_sys runs up to 150 MHz at the default
+        # 1.10 V (RP2350 datasheet, "Clocks"; VREG VSEL 01011 is 1.10 V). No
+        # faster level is rated. The SDK holds it there
+        # (SYS_CLK_VREG_VOLTAGE_MIN).
+        regulator Vreg { levels: [powerLevel V110 { value: 11 }] }
     ]
     clockSettings: [
         clockSetting ClkRef { select: Xosc },
@@ -76,7 +84,9 @@ device RP2350 {
         sdkDefine { name: "PLL_USB_VCO_FREQ_HZ" node: PllUsb },
         sdkDefine { name: "PLL_USB_POSTDIV1" node: PllUsbPostDiv1 factor: "divide" },
         sdkDefine { name: "PLL_USB_POSTDIV2" node: PllUsbOut factor: "divide" },
-        sdkDefine { name: "USB_CLK_HZ" node: PllUsbOut }
+        sdkDefine { name: "USB_CLK_HZ" node: PllUsbOut },
+        sdkDefine { name: "SYS_CLK_VREG_VOLTAGE_AUTO_ADJUST" value: 1 },
+        sdkDefine { name: "SYS_CLK_VREG_VOLTAGE_MIN" node: Vreg factor: "value" }
     ]
     memory: {
         flash: 4194304
