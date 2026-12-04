@@ -38,6 +38,10 @@ module Error {
 			meta: "Error message string"
 		}
 	]
+	entities: [
+		switch Trigger { default: off }
+		string Message {}
+	]
 	streams: [
 	]
 	meta: "Raises a compile-time or runtime error with message when triggered."

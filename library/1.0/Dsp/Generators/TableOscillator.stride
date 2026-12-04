@@ -77,11 +77,30 @@ module TableOscillator {
                 off >> TableNeedsInit;
             ]
         },
+        signal StartPhase {
+            type: OutputPort.type
+            default: 0.0
+        },
+        trigger Reset {},
         signal Phase {
             type: OutputPort.type
             default: 0.0
             reset: Reset
             domain: OutputPort.domain
+        },
+        # The table position read: Phase moved by the starting phase, in
+        # table samples, wrapped into the table
+        signal Read {
+            type: OutputPort.type
+            domain: OutputPort.domain
+        },
+        switch ReadOverflow {
+            domain: OutputPort.domain
+        },
+        reaction WrapRead {
+            streams: [
+                Read - TableSize >> Read;
+            ]
         },
         signal PhaseInc {
             type: OutputPort.type
@@ -100,7 +119,9 @@ module TableOscillator {
     streams: [
         TableNeedsInit >> InitTable();
         Frequency * TableSize / OutputPort.rate >> PhaseInc;
-        SineTable[Phase] * Amplitude >> Output;
+        Phase + StartPhase * TableSize / Math::TwoPi >> Read;
+        [Read, TableSize] >> GreaterOrEqual() >> ReadOverflow >> WrapRead();
+        SineTable[Read] * Amplitude >> Output;
         Phase + PhaseInc >> Phase;
         [Phase, TableSize] >> GreaterOrEqual() >> PhaseOverflow >> WrapPhase();
     ]

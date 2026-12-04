@@ -39,6 +39,11 @@ module Oscillator {
             type: OutputPort.type
             default: 1.0
         },
+        signal StartPhase {
+            type: OutputPort.type
+            default: 0.0
+        },
+        trigger Reset {},
         signal Phase {
             type: OutputPort.type
             default: 0.0
@@ -66,7 +71,7 @@ module Oscillator {
     ]
     streams: [
         Frequency * Math::TwoPi / OutputPort.rate >> PhaseInc;
-        Phase >> __Sin() >> Sine;
+        Phase + StartPhase >> __Sin() >> Sine;
         Sine * Amplitude >> Output;
         Phase + PhaseInc >> Phase;
         [Phase, Math::TwoPi] >> Greater() >> PhaseOverflow >> WrapPhase();

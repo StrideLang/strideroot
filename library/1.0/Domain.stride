@@ -320,8 +320,7 @@ module Sleep {
         },
         propertyInputPort DomainPort {
             name: "domain"
-            entity: TargetDomain
-            meta: "The domain that sleeps"
+            meta: "The domain that sleeps: read from the call, so it has no entity (a domain is not a value)"
         }
     ]
     entities: [
