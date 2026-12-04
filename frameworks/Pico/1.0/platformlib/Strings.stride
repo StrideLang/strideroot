@@ -1,6 +1,6 @@
 # Stride string platform modules for Pico
 #
-# Same modules and runtime ABI as the JIT framework's Strings.stride,
+# Same modules and runtime ABI as the Desktop framework's Strings.stride,
 # with Pico types (Int = Int32, Real = Float32). Built from stridejit's
 # strideruntime_string.c with -DSTRIDE_RT_REAL_IS_FLOAT=1 (and pico-sdk stdio).
 

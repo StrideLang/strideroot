@@ -174,7 +174,7 @@ module Input >> CompactScaleModule(factor: signal Factor { default: 2.0 type: Re
     # ------------------------------------------------------------------------------
 
     _domainDefinition ReactionPipelineDomain {
-        framework: _JitFramework
+        framework: _DesktopFramework
         rate: -1
         inputs: [
             signal InVal { domain: ReactionPipelineDomain type: Real }
@@ -296,7 +296,7 @@ loop Input[] >> CompactSumLoop()
     # ------------------------------------------------------------------------------
 
     _domainDefinition PipelineDomain {
-        framework: _JitFramework
+        framework: _DesktopFramework
         rate: -1
         inputs: [
             signal PipeIn { domain: PipelineDomain type: Real }

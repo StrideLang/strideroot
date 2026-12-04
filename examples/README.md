@@ -35,10 +35,9 @@ What each system in `systems/` can build today, and where its examples are:
 | System | Framework | Code generation | Examples |
 |---|---|---|---|
 | AVR | AVR | LLVM; `stride build` makes firmware | here |
-| JIT | JIT | LLVM, in the host process; used by libgame and the tests, with simulated GPIO | none yet |
+| Desktop | Desktop | LLVM; `stride build` writes a CMake project for an application or a library, `stride run` builds and runs it; also embedded in the JIT (libgame, the tests). See `doc/desktop.md` | here |
 | Pico | Pico | C++ templates (older generator) | `systems/Pico/examples`, not built by this toolchain yet |
 | Wiring | Wiring | C++ templates (older generator) | `systems/Wiring/examples`, `frameworks/Wiring/examples`, not built yet |
-| Desktop, DesktopAudio, DesktopFunctions | Wiring with Cpp, RtAudio or DesktopTemplate | C++ templates (older generator) | `systems/DesktopFunctions/1.0/examples`, not built yet |
 | SaturnM7Cpp | STM32F7 | C++ templates (older generator) | `systems/SaturnM7Cpp/examples`, not built yet |
 
 An example moves here when its system builds with the current toolchain, and

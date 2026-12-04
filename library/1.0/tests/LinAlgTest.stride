@@ -14,7 +14,7 @@ import Testing as Testing
 # ---------------------------------------------------------------- Dot, Norm
 
 _domainDefinition DotSize2Dom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: -1
     substitutions: []
     domainIncludes: []
@@ -41,7 +41,7 @@ functionTest DotSize2Test {
 }
 
 _domainDefinition DotSize3Dom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: -1
     substitutions: []
     domainIncludes: []
@@ -68,7 +68,7 @@ functionTest DotSize3Test {
 }
 
 _domainDefinition DotSize4Dom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: -1
     substitutions: []
     domainIncludes: []
@@ -95,7 +95,7 @@ functionTest DotSize4Test {
 }
 
 _domainDefinition NormSize2Dom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: -1
     substitutions: []
     domainIncludes: []
@@ -120,7 +120,7 @@ functionTest NormSize2Test {
 }
 
 _domainDefinition NormSize3Dom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: -1
     substitutions: []
     domainIncludes: []
@@ -145,7 +145,7 @@ functionTest NormSize3Test {
 }
 
 _domainDefinition NormSize4Dom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: -1
     substitutions: []
     domainIncludes: []
@@ -172,7 +172,7 @@ functionTest NormSize4Test {
 # Wedge: one component a[i] * b[j] - a[j] * b[i] per pair i < j, in lexicographic
 # order. The output size is n * (n - 1) / 2, so it is tested in domains.
 _domainDefinition Wedge2Dom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: -1
     substitutions: []
     domainIncludes: []
@@ -200,7 +200,7 @@ functionTest Wedge2Test {
 }
 
 _domainDefinition Wedge3Dom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: -1
     substitutions: []
     domainIncludes: []
@@ -229,7 +229,7 @@ functionTest Wedge3Test {
 }
 
 _domainDefinition Wedge4Dom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: -1
     substitutions: []
     domainIncludes: []
@@ -259,7 +259,7 @@ functionTest Wedge4Test {
 # ------------------------------------------------- Scale, Normalize (domains)
 
 _domainDefinition ScaleDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: -1
     substitutions: []
     domainIncludes: []
@@ -284,7 +284,7 @@ functionTest ScaleTest {
 }
 
 _domainDefinition Normalize2Dom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: -1
     substitutions: []
     domainIncludes: []
@@ -309,7 +309,7 @@ functionTest Normalize2Test {
 }
 
 _domainDefinition Normalize3Dom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: -1
     substitutions: []
     domainIncludes: []
@@ -338,7 +338,7 @@ functionTest Normalize3Test {
 
 # 2 x 3 matrix times a 3-vector: the output has 2 components
 _domainDefinition Transform23Dom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: -1
     substitutions: []
     domainIncludes: []
@@ -366,7 +366,7 @@ functionTest Transform2x3Test {
 
 # 2 x 2 rotation by 90 degrees
 _domainDefinition Transform22Dom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: -1
     substitutions: []
     domainIncludes: []
@@ -394,7 +394,7 @@ functionTest Transform2x2Test {
 
 # 3 x 3 identity leaves the vector unchanged
 _domainDefinition Transform33Dom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: -1
     substitutions: []
     domainIncludes: []
@@ -422,7 +422,7 @@ functionTest Transform3x3IdentityTest {
 
 # (2 x 3) * (3 x 2) = (2 x 2)
 _domainDefinition MatMul232Dom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: -1
     substitutions: []
     domainIncludes: []
@@ -450,7 +450,7 @@ functionTest MatMul2x3By3x2Test {
 
 # (2 x 2) * (2 x 2)
 _domainDefinition MatMul22Dom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: -1
     substitutions: []
     domainIncludes: []
@@ -478,7 +478,7 @@ functionTest MatMul2x2Test {
 
 # Transpose of a 2 x 3 matrix is the 3 x 2 matrix
 _domainDefinition TransposeDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: -1
     substitutions: []
     domainIncludes: []
@@ -505,7 +505,7 @@ functionTest Transpose2x3Test {
 # ---------------------------------------------------------- Quaternions
 
 _domainDefinition QuaternionMultiplyDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: -1
     substitutions: []
     domainIncludes: []
@@ -533,7 +533,7 @@ functionTest QuaternionMultiplyTest {
 }
 
 _domainDefinition QuaternionConjugateDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: -1
     substitutions: []
     domainIncludes: []
@@ -559,7 +559,7 @@ functionTest QuaternionConjugateTest {
 
 # 90 degree rotation about z takes x to y
 _domainDefinition QuaternionRotateDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: -1
     substitutions: []
     domainIncludes: []

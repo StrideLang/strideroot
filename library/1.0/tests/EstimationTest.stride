@@ -8,7 +8,7 @@ import Estimation::PeakDetector as PeakDetector
 import Testing as Testing
 
 _domainDefinition KalmanDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: 100
     substitutions: []
     domainIncludes: []
@@ -33,7 +33,7 @@ functionTest KalmanTest {
 }
 
 _domainDefinition PeakDetectorDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: -1
     substitutions: []
     domainIncludes: []

@@ -11,7 +11,7 @@ import Dsp::FilterDesign as FilterDesign
 import Testing as Testing
 
 _domainDefinition LowPassDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: 1000
     substitutions: []
     domainIncludes: []
@@ -36,7 +36,7 @@ functionTest LowPassImpulseTest {
 }
 
 _domainDefinition HighPassDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: 1000
     substitutions: []
     domainIncludes: []
@@ -61,7 +61,7 @@ functionTest HighPassImpulseTest {
 }
 
 _domainDefinition BandPassDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: 1000
     substitutions: []
     domainIncludes: []
@@ -86,7 +86,7 @@ functionTest BandPassImpulseTest {
 }
 
 _domainDefinition NotchDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: 1000
     substitutions: []
     domainIncludes: []
@@ -111,7 +111,7 @@ functionTest NotchImpulseTest {
 }
 
 _domainDefinition AllPassDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: 1000
     substitutions: []
     domainIncludes: []
@@ -136,7 +136,7 @@ functionTest AllPassImpulseTest {
 }
 
 _domainDefinition PeakingEqDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: 1000
     substitutions: []
     domainIncludes: []
@@ -161,7 +161,7 @@ functionTest PeakingEqImpulseTest {
 }
 
 _domainDefinition LowPassStepDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: 1000
     substitutions: []
     domainIncludes: []
@@ -186,7 +186,7 @@ functionTest LowPassStepTest {
 }
 
 _domainDefinition HighPassStepDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: 1000
     substitutions: []
     domainIncludes: []
@@ -211,7 +211,7 @@ functionTest HighPassStepTest {
 }
 
 _domainDefinition BandPassStepDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: 1000
     substitutions: []
     domainIncludes: []
@@ -236,7 +236,7 @@ functionTest BandPassStepTest {
 }
 
 _domainDefinition NotchStepDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: 1000
     substitutions: []
     domainIncludes: []
@@ -261,7 +261,7 @@ functionTest NotchStepTest {
 }
 
 _domainDefinition BiQuadModeDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: 1000
     substitutions: []
     domainIncludes: []
@@ -286,7 +286,7 @@ functionTest BiQuadHighPassModeTest {
 }
 
 _domainDefinition BiQuadDefaultDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: 1000
     substitutions: []
     domainIncludes: []
@@ -311,7 +311,7 @@ functionTest BiQuadDefaultIsLowPassTest {
 }
 
 _domainDefinition LowPassRate2Dom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: 2000
     substitutions: []
     domainIncludes: []
@@ -336,7 +336,7 @@ functionTest LowPassScalesWithRateTest {
 }
 
 _domainDefinition SectionDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: 1000
     substitutions: []
     domainIncludes: []
@@ -363,7 +363,7 @@ functionTest SectionTest {
 # Rectify, Halfband and Cic do not depend on the rate
 
 _domainDefinition RectifyDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: -1
     substitutions: []
     domainIncludes: []
@@ -390,7 +390,7 @@ functionTest RectifyTest {
 import Dsp::Filters::Halfband as Halfband
 
 _domainDefinition HalfbandImpulseDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: -1
     substitutions: []
     domainIncludes: []
@@ -415,7 +415,7 @@ functionTest HalfbandImpulseTest {
 }
 
 _domainDefinition HalfbandDcGainDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: -1
     substitutions: []
     domainIncludes: []

@@ -11,7 +11,7 @@ import Dsp::Generators as Generators
 import Testing as Testing
 
 _domainDefinition OscillatorDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: 8
     substitutions: []
     domainIncludes: []
@@ -38,7 +38,7 @@ functionTest OscillatorOneCycleTest {
 }
 
 _domainDefinition TableOscDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: 8
     substitutions: []
     domainIncludes: []

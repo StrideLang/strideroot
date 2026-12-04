@@ -6,7 +6,7 @@ import Window::Functions as Window
 import Testing as Testing
 
 _domainDefinition HannDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: -1
     substitutions: []
     domainIncludes: []
@@ -33,7 +33,7 @@ functionTest HannTest {
 }
 
 _domainDefinition HammingDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: -1
     substitutions: []
     domainIncludes: []
@@ -60,7 +60,7 @@ functionTest HammingTest {
 }
 
 _domainDefinition BlackmanDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: -1
     substitutions: []
     domainIncludes: []
@@ -87,7 +87,7 @@ functionTest BlackmanTest {
 }
 
 _domainDefinition FlatTopDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: -1
     substitutions: []
     domainIncludes: []

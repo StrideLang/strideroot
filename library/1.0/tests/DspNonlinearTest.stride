@@ -6,7 +6,7 @@ import Testing as Testing
 
 # f(x) = 1.5 * (c - c^3 / 3) with c = clamp(x, -1, 1)
 _domainDefinition SoftClipDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: -1
     substitutions: []
     domainIncludes: []
@@ -32,7 +32,7 @@ functionTest SoftClipTest {
 
 # Pade [3/2] approximation of tanh on [-3, 3], x clamped outside
 _domainDefinition TanhDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: -1
     substitutions: []
     domainIncludes: []
@@ -57,7 +57,7 @@ functionTest TanhTest {
 }
 
 _domainDefinition TanhIsBoundedDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: -1
     substitutions: []
     domainIncludes: []

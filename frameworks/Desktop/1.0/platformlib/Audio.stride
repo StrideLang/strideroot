@@ -1,0 +1,72 @@
+# Audio input and output. A program that uses them puts streams in the audio
+# domain (PlatformAudioDomain), and only then is the audio driver (RtAudio)
+# built into it:
+#
+#   Oscillator(frequency: 440) * 0.2 >> [AudioOut(channel: 0), AudioOut(channel: 1)];
+#
+# The driver runs the audio domain once per frame; AudioIn reads the frame's
+# input channels and AudioOut writes its output channels. They run in the
+# domain of the stream that uses them, which must be the audio domain: they
+# need the audio device (_AudioDevice), and only the audio domain holds it.
+
+platformModule _AudioWrite {
+    inputs: [Int, Real]
+    outputs: []
+    processing: "@__stride_audio_out"
+    resources: [_AudioDevice]
+    inherits: [_Signal]
+}
+
+platformModule _AudioRead {
+    inputs: [Int]
+    outputs: [Real]
+    processing: "@__stride_audio_in"
+    resources: [_AudioDevice]
+    inherits: [_Signal]
+}
+
+module AudioOut {
+    ports: [
+        mainInputPort InputPort {
+            name: "input"
+            entity: Input
+            meta: "The channel's sample, from -1 to 1"
+        },
+        propertyInputPort ChannelPort {
+            name: "channel"
+            entity: Channel
+            meta: "Output channel, from 0"
+        }
+    ]
+    entities: [
+        signal Input { domain: InputPort.domain default: 0.0 },
+        signal Channel { type: Int domain: InputPort.domain default: 0 }
+    ]
+    streams: [
+        [Channel, Input] >> _AudioWrite();
+    ]
+    meta: "Writes a sample to an output channel of the audio device each frame"
+}
+
+module AudioIn {
+    ports: [
+        mainOutputPort OutputPort {
+            name: "output"
+            entity: Output
+            meta: "The channel's sample, from -1 to 1"
+        },
+        propertyInputPort ChannelPort {
+            name: "channel"
+            entity: Channel
+            meta: "Input channel, from 0"
+        }
+    ]
+    entities: [
+        signal Output { domain: OutputPort.domain default: 0.0 },
+        signal Channel { type: Int domain: OutputPort.domain default: 0 }
+    ]
+    streams: [
+        Channel >> _AudioRead() >> Output;
+    ]
+    meta: "Reads a sample from an input channel of the audio device each frame"
+}

@@ -7,7 +7,7 @@ import Sensors::Conditioning as Conditioning
 import Testing as Testing
 
 _domainDefinition DebounceDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: 100
     substitutions: []
     domainIncludes: []
@@ -32,7 +32,7 @@ functionTest DebounceTest {
 }
 
 _domainDefinition DeadbandDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: -1
     substitutions: []
     domainIncludes: []
@@ -59,7 +59,7 @@ functionTest DeadbandTest {
 }
 
 _domainDefinition LinearCalibrationDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: -1
     substitutions: []
     domainIncludes: []
@@ -84,7 +84,7 @@ functionTest LinearCalibrationTest {
 }
 
 _domainDefinition FusionDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: 100
     substitutions: []
     domainIncludes: []

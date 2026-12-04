@@ -8,7 +8,7 @@ import Testing as Testing
 # (A violation raises a runtime error, which is handled by the runtime and
 # cannot be expressed as a value to compare.)
 _domainDefinition AssertInRangePassthroughDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: -1
     substitutions: []
     domainIncludes: []

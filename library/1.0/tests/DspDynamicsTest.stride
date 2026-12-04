@@ -9,7 +9,7 @@ import Dsp::Dynamics::Limiter as Limiter
 import Testing as Testing
 
 _domainDefinition FollowerDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: 1000
     substitutions: []
     domainIncludes: []
@@ -44,7 +44,7 @@ functionTest FollowerRectifiesTest {
 }
 
 _domainDefinition CompressorDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: 1000
     substitutions: []
     domainIncludes: []
@@ -69,7 +69,7 @@ functionTest CompressorTest {
 }
 
 _domainDefinition LimiterDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: -1
     substitutions: []
     domainIncludes: []

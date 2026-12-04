@@ -1,0 +1,489 @@
+/*
+    Stride desktop runtime: runs a compiled Stride program's domains.
+
+    Copyright (C) 2022-2026 Andres Cabrera
+    Licensed under the terms of the GNU Affero General Public License v3.
+*/
+
+#include "stride_host.h"
+
+#include <atomic>
+#include <chrono>
+#include <cmath>
+#include <condition_variable>
+#include <csignal>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <deque>
+#include <limits>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <vector>
+
+#if defined(_MSC_VER)
+#include <malloc.h>
+#endif
+
+namespace {
+
+struct Domain {
+  const StrideDomainInfo *info = nullptr;
+  void *state = nullptr;
+  const StrideDriver *driver = nullptr;
+  void *instance = nullptr;
+  bool running = false;
+  StrideDomainControl control{};
+  bool hasControl = false;
+  std::mutex mutex; // one control call at a time
+};
+
+std::vector<const StrideDriver *> &drivers() {
+  static std::vector<const StrideDriver *> registered;
+  return registered;
+}
+
+std::vector<Domain> &domains() {
+  static std::vector<Domain> all;
+  return all;
+}
+
+std::atomic<bool> g_quit{false};
+
+// Stop and start requests from Stride code (DomainStop, DomainStart). They
+// are applied on a control thread, after the requesting domain's tick, so a
+// domain can stop itself.
+enum class Request { Stop, Start };
+struct PendingRequest {
+  uint32_t domain;
+  Request request;
+};
+std::mutex g_requestMutex;
+std::condition_variable g_requestReady;
+std::deque<PendingRequest> g_requests;
+std::thread g_controlThread;
+bool g_controlRunning = false;
+
+void controlLoop() {
+  std::unique_lock<std::mutex> lock(g_requestMutex);
+  while (true) {
+    g_requestReady.wait(lock,
+                        [] { return !g_requests.empty() || !g_controlRunning; });
+    if (g_requests.empty() && !g_controlRunning) {
+      return;
+    }
+    PendingRequest next = g_requests.front();
+    g_requests.pop_front();
+    lock.unlock();
+    int result = next.request == Request::Stop
+                     ? stride_host_domain_stop(next.domain)
+                     : stride_host_domain_start(next.domain);
+    if (result != STRIDE_HOST_OK) {
+      std::fprintf(stderr, "stride: %s of domain %u failed (%d)\n",
+                   next.request == Request::Stop ? "stop" : "start",
+                   next.domain, result);
+    }
+    lock.lock();
+  }
+}
+
+void queueRequest(uint32_t domain, Request request) {
+  std::lock_guard<std::mutex> lock(g_requestMutex);
+  // A request held on (a switch that stays on) is queued once
+  if (!g_requests.empty() && g_requests.back().domain == domain &&
+      g_requests.back().request == request) {
+    return;
+  }
+  g_requests.push_back({domain, request});
+  g_requestReady.notify_one();
+}
+
+// A Stride String (strideruntime_string's StrideString)
+struct StrideStringArg {
+  const char *data;
+  int32_t length;
+};
+
+std::string toString(const StrideStringArg *text) {
+  return text && text->data && text->length > 0
+             ? std::string(text->data, static_cast<size_t>(text->length))
+             : std::string();
+}
+
+const StrideDriver *findDriver(const char *name) {
+  if (!name) {
+    return nullptr;
+  }
+  for (const auto *driver : drivers()) {
+    if (driver && driver->name && std::strcmp(driver->name, name) == 0) {
+      return driver;
+    }
+  }
+  return nullptr;
+}
+
+void *allocateState(const StrideDomainInfo &info) {
+  if (info.state_size == 0) {
+    return nullptr;
+  }
+  size_t alignment = info.state_align < alignof(std::max_align_t)
+                         ? alignof(std::max_align_t)
+                         : info.state_align;
+  size_t size = (info.state_size + alignment - 1) / alignment * alignment;
+#if defined(_MSC_VER)
+  void *state = _aligned_malloc(size, alignment);
+#else
+  void *state = std::aligned_alloc(alignment, size);
+#endif
+  if (state) {
+    std::memset(state, 0, size);
+  }
+  return state;
+}
+
+void freeState(void *state) {
+#if defined(_MSC_VER)
+  _aligned_free(state);
+#else
+  std::free(state);
+#endif
+}
+
+Domain *domainAt(uint32_t index) {
+  auto &all = domains();
+  return index < all.size() ? &all[index] : nullptr;
+}
+
+void signalHandler(int) { g_quit.store(true); }
+
+} // namespace
+
+extern "C" {
+
+void stride_host_register_driver(const StrideDriver *driver) {
+  if (driver && !findDriver(driver->name)) {
+    drivers().push_back(driver);
+  }
+}
+
+int stride_host_start(const StrideDomainInfo *table, uint32_t count) {
+  auto &all = domains();
+  all = std::vector<Domain>(count);
+  int result = STRIDE_HOST_OK;
+  for (uint32_t i = 0; i < count; ++i) {
+    Domain &domain = all[i];
+    domain.info = &table[i];
+    domain.state = allocateState(table[i]);
+    if (table[i].state_size && !domain.state) {
+      std::fprintf(stderr, "stride: no memory for %s\n", table[i].name);
+      return STRIDE_HOST_ERROR;
+    }
+  }
+  // Drivers first, so streams that run in load or init (constant inputs)
+  // can already configure them
+  for (auto &domain : all) {
+    if (!domain.info->driver) {
+      continue;
+    }
+    domain.driver = findDriver(domain.info->driver);
+    if (!domain.driver) {
+      std::fprintf(stderr,
+                   "stride: no driver '%s' for %s (its runtime source was "
+                   "not built in)\n",
+                   domain.info->driver, domain.info->name);
+      result = STRIDE_HOST_ERROR;
+      continue;
+    }
+    if (domain.driver->create(domain.info, domain.state, &domain.instance) !=
+        STRIDE_HOST_OK) {
+      std::fprintf(stderr, "stride: %s could not be set up\n",
+                   domain.info->name);
+      domain.driver = nullptr;
+      result = STRIDE_HOST_ERROR;
+    }
+  }
+  {
+    std::lock_guard<std::mutex> lock(g_requestMutex);
+    g_controlRunning = true;
+  }
+  g_controlThread = std::thread(controlLoop);
+  // load, then init (init calls load again, which runs only once)
+  for (auto &domain : all) {
+    if (domain.info->load) {
+      domain.info->load(domain.state);
+    }
+  }
+  for (auto &domain : all) {
+    if (domain.info->init) {
+      domain.info->init(domain.state);
+    }
+  }
+  // One-shot domains run once now
+  for (auto &domain : all) {
+    if (domain.info->rate < 0 && !domain.info->driver &&
+        domain.info->process) {
+      domain.info->process(domain.state);
+    }
+  }
+  for (auto &domain : all) {
+    // The main-thread driver starts in stride_host_run_main
+    if (!domain.driver || domain.driver->run) {
+      continue;
+    }
+    if (domain.driver->start(domain.instance) == STRIDE_HOST_OK) {
+      domain.running = true;
+    } else {
+      std::fprintf(stderr, "stride: %s could not start\n", domain.info->name);
+      result = STRIDE_HOST_ERROR;
+    }
+  }
+  return result;
+}
+
+void stride_host_run_main(void) {
+  for (auto &domain : domains()) {
+    if (domain.driver && domain.driver->run) {
+      domain.running = true;
+      domain.driver->run(domain.instance);
+      domain.running = false;
+      return;
+    }
+  }
+  while (!g_quit.load()) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+  }
+}
+
+void stride_host_stop(void) {
+  {
+    std::lock_guard<std::mutex> lock(g_requestMutex);
+    g_controlRunning = false;
+    g_requests.clear();
+    g_requestReady.notify_one();
+  }
+  if (g_controlThread.joinable()) {
+    g_controlThread.join();
+  }
+  auto &all = domains();
+  for (uint32_t i = 0; i < all.size(); ++i) {
+    stride_host_domain_stop(i);
+  }
+  for (auto &domain : all) {
+    if (domain.driver && domain.instance) {
+      domain.driver->destroy(domain.instance);
+    }
+    domain.instance = nullptr;
+    freeState(domain.state);
+    domain.state = nullptr;
+  }
+  all.clear();
+}
+
+void stride_host_request_quit(void) { g_quit.store(true); }
+
+int stride_host_quit_requested(void) { return g_quit.load() ? 1 : 0; }
+
+void stride_host_install_signal_handlers(void) {
+  std::signal(SIGINT, signalHandler);
+  std::signal(SIGTERM, signalHandler);
+}
+
+int stride_host_domain_index(const char *name) {
+  auto &all = domains();
+  for (uint32_t i = 0; name && i < all.size(); ++i) {
+    if (all[i].info && std::strcmp(all[i].info->name, name) == 0) {
+      return static_cast<int>(i);
+    }
+  }
+  return -1;
+}
+
+int stride_host_domain_stop(uint32_t index) {
+  Domain *domain = domainAt(index);
+  if (!domain) {
+    return STRIDE_HOST_NO_DOMAIN;
+  }
+  std::lock_guard<std::mutex> lock(domain->mutex);
+  if (domain->hasControl) {
+    return domain->control.stop ? domain->control.stop(domain->control.user)
+                                : STRIDE_HOST_NO_CONTROL;
+  }
+  if (!domain->driver) {
+    return STRIDE_HOST_NO_CONTROL;
+  }
+  if (!domain->running) {
+    return STRIDE_HOST_OK;
+  }
+  // onStop runs in the domain, before the driver stops calling process
+  if (domain->info->stop) {
+    domain->info->stop(domain->state);
+  }
+  int result = domain->driver->stop(domain->instance);
+  if (result == STRIDE_HOST_OK) {
+    domain->running = false;
+  }
+  return result;
+}
+
+int stride_host_domain_start(uint32_t index) {
+  Domain *domain = domainAt(index);
+  if (!domain) {
+    return STRIDE_HOST_NO_DOMAIN;
+  }
+  std::lock_guard<std::mutex> lock(domain->mutex);
+  if (domain->hasControl) {
+    return domain->control.start ? domain->control.start(domain->control.user)
+                                 : STRIDE_HOST_NO_CONTROL;
+  }
+  if (!domain->driver) {
+    return STRIDE_HOST_NO_CONTROL;
+  }
+  if (domain->running) {
+    return STRIDE_HOST_OK;
+  }
+  // A restarted domain starts clean: defaults, then onReset
+  if (domain->info->reset) {
+    domain->info->reset(domain->state);
+  }
+  int result = domain->driver->start(domain->instance);
+  if (result == STRIDE_HOST_OK) {
+    domain->running = true;
+  }
+  return result;
+}
+
+int stride_host_domain_configure(uint32_t index, const char *setting,
+                                 double value) {
+  Domain *domain = domainAt(index);
+  if (!domain) {
+    return STRIDE_HOST_NO_DOMAIN;
+  }
+  std::lock_guard<std::mutex> lock(domain->mutex);
+  if (domain->hasControl) {
+    return domain->control.configure
+               ? domain->control.configure(domain->control.user, setting,
+                                           value)
+               : STRIDE_HOST_NO_CONTROL;
+  }
+  if (!domain->driver || !domain->driver->configure) {
+    return STRIDE_HOST_NO_CONTROL;
+  }
+  return domain->driver->configure(domain->instance, setting, value);
+}
+
+int stride_host_domain_status(uint32_t index, const char *setting,
+                              double *value) {
+  Domain *domain = domainAt(index);
+  if (!domain || !value) {
+    return STRIDE_HOST_NO_DOMAIN;
+  }
+  std::lock_guard<std::mutex> lock(domain->mutex);
+  if (domain->hasControl) {
+    return domain->control.status
+               ? domain->control.status(domain->control.user, setting, value)
+               : STRIDE_HOST_NO_CONTROL;
+  }
+  if (!domain->driver || !domain->driver->status) {
+    return STRIDE_HOST_NO_CONTROL;
+  }
+  return domain->driver->status(domain->instance, setting, value);
+}
+
+int stride_host_domain_running(uint32_t index) {
+  Domain *domain = domainAt(index);
+  return domain && domain->running ? 1 : 0;
+}
+
+void *stride_host_domain_state(uint32_t index) {
+  Domain *domain = domainAt(index);
+  return domain ? domain->state : nullptr;
+}
+
+void stride_host_set_domain_control(uint32_t index,
+                                    const StrideDomainControl *control) {
+  Domain *domain = domainAt(index);
+  if (!domain) {
+    return;
+  }
+  std::lock_guard<std::mutex> lock(domain->mutex);
+  domain->hasControl = control != nullptr;
+  domain->control = control ? *control : StrideDomainControl{};
+}
+
+/* Called by the Desktop framework's DomainStop, DomainStart and
+   DomainConfigure (Control.stride). Nothing happens while `enable` is off.
+   operation: 0 stop, 1 start, 2 configure. Stop and start are queued and
+   applied after the calling domain's tick; configure stores the value for
+   the domain's next start. Returns STRIDE_HOST_OK or an error. */
+int32_t __stride_host_domain_request(bool enable, int32_t operation,
+                                     const StrideStringArg *domainName,
+                                     const StrideStringArg *setting,
+                                     double value) {
+  if (!enable) {
+    return STRIDE_HOST_OK;
+  }
+  const int index = stride_host_domain_index(toString(domainName).c_str());
+  if (index < 0) {
+    return STRIDE_HOST_NO_DOMAIN;
+  }
+  switch (operation) {
+  case 0:
+    queueRequest(static_cast<uint32_t>(index), Request::Stop);
+    return STRIDE_HOST_OK;
+  case 1:
+    queueRequest(static_cast<uint32_t>(index), Request::Start);
+    return STRIDE_HOST_OK;
+  case 2: {
+    Domain *domain = domainAt(static_cast<uint32_t>(index));
+    // From inside the domain while it is being stopped: try again next tick
+    std::unique_lock<std::mutex> lock(domain->mutex, std::try_to_lock);
+    if (!lock.owns_lock()) {
+      return STRIDE_HOST_ERROR;
+    }
+    const std::string name = toString(setting);
+    if (domain->hasControl) {
+      return domain->control.configure
+                 ? domain->control.configure(domain->control.user,
+                                             name.c_str(), value)
+                 : STRIDE_HOST_NO_CONTROL;
+    }
+    if (!domain->driver || !domain->driver->configure) {
+      return STRIDE_HOST_NO_CONTROL;
+    }
+    return domain->driver->configure(domain->instance, name.c_str(), value);
+  }
+  default:
+    return STRIDE_HOST_ERROR;
+  }
+}
+
+/* DomainStatus: "running" (1 or 0) or a setting's value in use. NaN when it
+   cannot be read right now. */
+double __stride_host_domain_query(const StrideStringArg *domainName,
+                                  const StrideStringArg *setting) {
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const int index = stride_host_domain_index(toString(domainName).c_str());
+  if (index < 0) {
+    return nan;
+  }
+  Domain *domain = domainAt(static_cast<uint32_t>(index));
+  const std::string name = toString(setting);
+  std::unique_lock<std::mutex> lock(domain->mutex, std::try_to_lock);
+  if (!lock.owns_lock()) {
+    return nan;
+  }
+  if (name == "running" && !domain->hasControl) {
+    return domain->running ? 1.0 : 0.0;
+  }
+  double value = nan;
+  int result = STRIDE_HOST_NO_CONTROL;
+  if (domain->hasControl && domain->control.status) {
+    result = domain->control.status(domain->control.user, name.c_str(), &value);
+  } else if (domain->driver && domain->driver->status) {
+    result = domain->driver->status(domain->instance, name.c_str(), &value);
+  }
+  return result == STRIDE_HOST_OK ? value : nan;
+}
+
+} // extern "C"

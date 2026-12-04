@@ -41,6 +41,13 @@ type _ResourceConfigurationType {
 			required: on
 			meta: "Type"
 		},
+		typeProperty Runtime {
+			name: "runtime"
+			allowedTypes: _SwitchLiteral
+			default: off
+			required: off
+			meta: "on: the value can change while the program runs. DomainConfigure(domain: D setting: ThisConfiguration) sets it for a domain that holds the resource, and the domain's driver applies it on the next DomainStart. off: fixed when the program is built."
+		},
 		typeProperty Override {
 			name: "override"
 			allowedTypes: constrainedList { allowed: [_List, _Any] }
@@ -143,6 +150,20 @@ type _ResourceType {
 			default: none
 			required: off
 			meta: "Peripheral instance name (e.g. 'Timer1', 'Usart0', 'Pio0') checked against device runtimeReserves"
+		},
+		typeProperty Native {
+			name: "native"
+			allowedTypes: constrainedList { allowed: [_NativeDependencyType] }
+			default: []
+			required: off
+			meta: "Native libraries a program needs when an active domain holds this resource. A desktop build fetches and links them; a program that never uses the resource does not."
+		},
+		typeProperty RuntimeSources {
+			name: "runtimeSources"
+			allowedTypes: constrainedList { allowed: [_StringLiteral] }
+			default: []
+			required: off
+			meta: "Runtime source files (paths in the framework directory, such as 'runtime/driver_rtaudio.cpp') a build compiles when an active domain holds this resource."
 		}
 	]
 }
@@ -215,4 +236,59 @@ type _DomainResourceType {
 			meta: "Peripheral instance name (e.g. 'Timer1', 'Usart0', 'Pio0') checked against device runtimeReserves"
 		}
 	]
+}
+
+
+type _NativeDependencyType {
+	typeName: "nativeDependency"
+	properties: [
+		typeProperty PackageVersion {
+			name: "packageVersion"
+			allowedTypes: _StringLiteral
+			required: on
+			meta: "The library release to fetch, such as '6.0.1'"
+		},
+		typeProperty Url {
+			name: "url"
+			allowedTypes: _StringLiteral
+			required: on
+			meta: "Where the source archive is downloaded from"
+		},
+		typeProperty Sha256 {
+			name: "sha256"
+			allowedTypes: constrainedEntity { allowed: [_StringLiteral, _NoneLiteral] }
+			default: none
+			required: off
+			meta: "SHA-256 of the archive; a download that does not match is rejected"
+		},
+		typeProperty CmakeTarget {
+			name: "cmakeTarget"
+			allowedTypes: _StringLiteral
+			required: on
+			meta: "The library's own CMake target the program links to, such as 'rtaudio'"
+		},
+		typeProperty CmakeOptions {
+			name: "cmakeOptions"
+			allowedTypes: constrainedList { allowed: [_StringLiteral] }
+			default: []
+			required: off
+			meta: "Cache settings for the library's CMake project, as 'NAME=VALUE'"
+		},
+		typeProperty License {
+			name: "license"
+			allowedTypes: constrainedEntity { allowed: [_StringLiteral, _NoneLiteral] }
+			default: none
+			required: off
+			meta: "The library's license, shown in the generated project's README"
+		},
+		typeProperty Homepage {
+			name: "homepage"
+			allowedTypes: constrainedEntity { allowed: [_StringLiteral, _NoneLiteral] }
+			default: none
+			required: off
+			meta: "Where to read about or get the library by hand"
+		}
+	]
+	inherits: [_Base]
+	meta: "A C or C++ library built from source with CMake, which a resource brings into a desktop build (resource's native)."
 }

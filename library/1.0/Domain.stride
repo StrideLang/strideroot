@@ -103,6 +103,13 @@ type _DomainDefinition {
 			required: off
 			meta: "Streams that prepare one instance of the domain, such as placing a game's starting pieces (Create_Black();). They run in order every time an instance starts or restarts, before any other part of its start: after the domain is loaded (so they can read what onLoad prepared), but before the domain's blocks take their default values and its state machines enter their initial states. Every block has a default, so a value they write to a block of the domain is replaced when the blocks are reset after them: what they do lasts only through what they call outside the domain, such as a host's functions. They run inside the instance, so they can read the domain's blocks and inputs as well as the root scope. Calling <Domain>_init again requires calling <Domain>_cleanup first."
 		},
+		typeProperty OnStop {
+			name: "onStop"
+			allowedTypes: constrainedList { allowed: [_StreamType] }
+			default: []
+			required: off
+			meta: "Streams that run in the domain just before its driver stops it (DomainStop, or the program ending), such as fading out or flushing. <Domain>_stop runs them."
+		},
 		typeProperty OnReset {
 			name: "onReset"
 			allowedTypes: constrainedList { allowed: [_StreamType] }
@@ -213,6 +220,20 @@ type _DomainDefinition {
 			default: none
 			required: off
 			meta: "Ticks per second of sleepModule's input. The domain's rate when absent."
+		},
+		typeProperty Driver {
+			name: "driver"
+			allowedTypes: constrainedEntity { allowed: [_StringLiteral, _NoneLiteral] }
+			default: none
+			required: off
+			meta: "What runs the domain's process in a built program: a driver of the framework's runtime, such as 'mainLoop', 'timerThread' or 'rtaudio'. none: the host application steps the domain itself."
+		},
+		typeProperty Controllable {
+			name: "controllable"
+			allowedTypes: constrainedEntity { allowed: [_SwitchLiteral, _NoneLiteral] }
+			default: none
+			required: off
+			meta: "Whether DomainStop, DomainStart and DomainConfigure can act on this domain. none: on when the domain has a driver."
 		},
 		typeProperty Execution {
 			name: "execution"

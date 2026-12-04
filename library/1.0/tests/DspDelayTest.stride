@@ -7,7 +7,7 @@ import Dsp::Spectral as Spectral
 import Testing as Testing
 
 _domainDefinition DelayDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: 1000
     substitutions: []
     domainIncludes: []
@@ -32,7 +32,7 @@ functionTest DelayWholeSamplesTest {
 }
 
 _domainDefinition DelayFracDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: 1000
     substitutions: []
     domainIncludes: []
@@ -57,7 +57,7 @@ functionTest DelayFractionalTest {
 }
 
 _domainDefinition DelayRateDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: 2000
     substitutions: []
     domainIncludes: []
@@ -82,7 +82,7 @@ functionTest DelayTimeScalesWithRateTest {
 }
 
 _domainDefinition GoertzelDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: 1000
     substitutions: []
     domainIncludes: []

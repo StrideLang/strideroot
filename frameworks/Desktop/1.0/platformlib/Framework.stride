@@ -1,0 +1,42 @@
+import Codegen
+import Support
+
+_frameworkDescription _DesktopFramework {
+    frameworkName: "Desktop"
+    defaultDataType: Real
+    # platformModules are LLVM IR, so other LLVM frameworks can inherit them
+    codegen: Codegen::Llvm
+    support: Support::Stable
+}
+
+alias PlatformDomain {
+    entity: RootDomain
+}
+
+alias PlatformRate {
+    entity: -1
+}
+
+
+# Standard platform domains. On the desktop the host steps them: a test or an
+# application calls <Domain>_process, so all of them are cooperative.
+
+alias PlatformLoopDomain {
+    entity: DesktopLoopDomain
+}
+
+alias PlatformTimerDomain {
+    entity: DesktopTimerDomain
+}
+
+alias PlatformTimerRate {
+    entity: 1000
+}
+
+alias PlatformAudioDomain {
+    entity: DesktopAudioDomain
+}
+
+alias PlatformAudioRate {
+    entity: 48000
+}

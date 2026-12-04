@@ -10,7 +10,7 @@ import Control::Foc as Foc
 import Testing as Testing
 
 _domainDefinition PidDomain {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: 100
     substitutions: []
     domainIncludes: []
@@ -40,7 +40,7 @@ functionTest PidTest {
 }
 
 _domainDefinition PidSatDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: 100
     substitutions: []
     domainIncludes: []
@@ -102,7 +102,7 @@ functionTest PidSaturationAndAntiWindupTest {
 }
 
 _domainDefinition SlewDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: 100
     substitutions: []
     domainIncludes: []
@@ -143,7 +143,7 @@ functionTest SlewRateLimiterTest {
 }
 
 _domainDefinition HysteresisDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: -1
     substitutions: []
     domainIncludes: []
@@ -169,7 +169,7 @@ functionTest HysteresisTest {
 
 # Clarke: [Ia, Ib, Ic] -> [Ialpha, Ibeta] = [Ia, (Ia + 2 Ib) / sqrt(3)]
 _domainDefinition ClarkeDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: -1
     substitutions: []
     domainIncludes: []
@@ -196,7 +196,7 @@ functionTest ClarkeTest {
 
 # Park at angle 0 is the identity, at angle pi/2 it swaps and negates
 _domainDefinition ParkDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: -1
     substitutions: []
     domainIncludes: []
@@ -225,7 +225,7 @@ functionTest ParkTest {
 
 # InversePark undoes Park
 _domainDefinition InverseParkDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: -1
     substitutions: []
     domainIncludes: []
@@ -254,7 +254,7 @@ functionTest InverseParkTest {
 
 # InverseClarke undoes Clarke
 _domainDefinition InverseClarkeDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: -1
     substitutions: []
     domainIncludes: []

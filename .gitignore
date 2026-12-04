@@ -2,3 +2,6 @@
 local/**
 # Qt plugin build outputs copied here by a desktop build
 plugins/
+
+# Desktop projects written by stride build / stride run
+*_desktop/

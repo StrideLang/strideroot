@@ -225,5 +225,5 @@ so locked projects still build.
 | `library/` | stays in strideroot: the language's standard library |
 | arm-none-eabi-gcc, OpenOCD, picotool | Toolchain components that point at vendor downloads, extending `ToolManager` |
 
-The base install shrinks to `library/`, the JIT framework and the component
+The base install shrinks to `library/`, the Desktop framework and the component
 tooling. Everything else is fetched on first use.

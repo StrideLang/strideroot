@@ -88,7 +88,7 @@ componentManifest AcmeDsp {
 
     frameworks: [
         frameworkRequirement {
-            framework: "JIT"
+            framework: "Desktop"
             minVersion: "1.0"
             maxVersion: "2.0"
         },

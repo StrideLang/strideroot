@@ -37,7 +37,7 @@ functionTest LatchTest {
 # Smooth takes a time constant in seconds, converted against the rate of the output
 
 _domainDefinition SmoothDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: 100
     substitutions: []
     domainIncludes: []
@@ -62,7 +62,7 @@ functionTest SmoothTest {
 }
 
 _domainDefinition SmoothRateDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: 200
     substitutions: []
     domainIncludes: []

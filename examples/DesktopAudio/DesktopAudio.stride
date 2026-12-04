@@ -1,0 +1,47 @@
+# A sine tone on the audio device, and a main loop that reports on it and,
+# after five seconds, stops and restarts the audio (DomainStop, DomainStart).
+# The audio uses 512-frame buffers, set with DomainConfigure.
+#
+#   stride run DesktopAudio.stride       # builds DesktopAudio_desktop/ and runs it
+#   stride build DesktopAudio.stride     # only writes the CMake project
+#
+# Putting streams in the audio domain is what brings in the audio driver
+# (RtAudio); the loop domain brings the main loop. See doc/desktop.md.
+
+use Desktop version 1.0
+
+import Strings
+
+# ---- Audio: 440 Hz at a fifth of full scale on both channels
+signal Phase { type: Real default: 0.0 domain: PlatformAudioDomain }
+signal Wave { type: Real default: 0.0 domain: PlatformAudioDomain }
+signal Sample { type: Real default: 0.0 domain: PlatformAudioDomain }
+
+Phase + 440.0 / 48000.0 >> Phase;
+Phase * 6.283185307 >> Sin() >> Wave;
+Wave * 0.2 >> Sample;
+Sample >> AudioOut(channel: 0);
+Sample >> AudioOut(channel: 1);
+
+# ---- Main loop: twice a second, report; at 5 s, restart the audio.
+# DomainConfigure stores the buffer size; the audio domain uses it each time
+# it starts, the first time included.
+signal Passes { type: Int default: 0 domain: PlatformLoopDomain }
+switch Restart { default: off domain: PlatformLoopDomain }
+signal Running { type: Real default: 0.0 domain: PlatformLoopDomain }
+signal Buffer { type: Real default: 0.0 domain: PlatformLoopDomain }
+string Line { maxSize: 64 domain: PlatformLoopDomain }
+
+Passes + 1 >> Passes;
+[Passes, 10] >> Equal() >> Restart;
+
+512.0 >> DomainConfigure(domain: "DesktopAudioDomain" setting: "_AudioBufferSize");
+Restart >> DomainStop(domain: "DesktopAudioDomain");
+Restart >> DomainStart(domain: "DesktopAudioDomain");
+
+DomainStatus(domain: "DesktopAudioDomain" setting: "running") >> Running;
+DomainStatus(domain: "DesktopAudioDomain" setting: "_AudioBufferSize") >> Buffer;
+[ "pass {}: audio running {}, buffer {} frames", Passes, Running, Buffer ] >> Format() >> Line;
+Line >> PrintLn();
+
+0.5 >> Sleep(domain: PlatformLoopDomain);

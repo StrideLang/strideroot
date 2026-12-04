@@ -1,6 +1,6 @@
 # Stride string platform modules for AVR
 #
-# The same modules, runtime functions and signatures as the JIT framework's
+# The same modules, runtime functions and signatures as the Desktop framework's
 # Strings.stride, with the AVR types: Int is Int16 and Real is Float32. The
 # runtime is the same C file (stridejit's strideruntime_string.c), which
 # stridec compiles for the board with STRIDE_RT_NO_STDIO and

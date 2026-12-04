@@ -5,7 +5,7 @@ import Dsp::Units as Units
 import Testing as Testing
 
 _domainDefinition MidiToFreqDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: -1
     substitutions: []
     domainIncludes: []
@@ -31,7 +31,7 @@ functionTest MidiToFreqTest {
 }
 
 _domainDefinition DbToLinearDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: -1
     substitutions: []
     domainIncludes: []

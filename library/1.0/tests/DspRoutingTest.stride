@@ -5,7 +5,7 @@ import Dsp::Routing as Routing
 import Testing as Testing
 
 _domainDefinition LevelDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: -1
     substitutions: []
     domainIncludes: []
@@ -35,7 +35,7 @@ functionTest LevelTest {
 }
 
 _domainDefinition LevelDefaultsDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: -1
     substitutions: []
     domainIncludes: []
@@ -61,7 +61,7 @@ functionTest LevelDefaultsTest {
 }
 
 _domainDefinition PanDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: -1
     substitutions: []
     domainIncludes: []
@@ -89,7 +89,7 @@ functionTest PanTest {
 }
 
 _domainDefinition CrossfadeDom {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: -1
     substitutions: []
     domainIncludes: []

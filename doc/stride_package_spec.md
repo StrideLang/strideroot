@@ -104,7 +104,7 @@ componentManifest AcmeDsp {
     # Checked against the active System's framework and its `inherits` chain (e.g., AVR -> JIT).
     frameworks: [
         frameworkRequirement {
-            framework: "JIT"
+            framework: "Desktop"
             minVersion: "1.0"
             maxVersion: "2.0"
         },
@@ -148,7 +148,7 @@ componentManifest AcmeDsp {
 
 ## 3. Native Binaries & `platformModule` Integration
 
-Stride already models native bindings via `platformModule` (e.g., `strideroot/frameworks/JIT/1.0/platformlib/Math.stride` and `Cpp/1.0/platformlib/Math.stride`). No `platformFunction` keyword or new `nativeTarget` property is needed.
+Stride already models native bindings via `platformModule` (e.g., `strideroot/frameworks/Desktop/1.0/platformlib/Math.stride` and `Cpp/1.0/platformlib/Math.stride`). No `platformFunction` keyword or new `nativeTarget` property is needed.
 
 ### 3.1 Framework Compatibility & Reusing `platformModule` Properties
 - **Framework Dependency Rule**:

@@ -1,0 +1,162 @@
+resource _RootContext {
+	dependsOn: []
+	exclusive: none
+	meta: 'Root computation and memory context'
+}
+
+domainResource _DomainFunction {
+	exclusive: on # Takes over _RootContext resource
+	meta: 'Main function in _RootContext'
+}
+
+_domainDefinition RootDomain {
+	framework: _DesktopFramework
+	requiresResources: [_RootContext]
+	providesResources: [_DomainFunction]
+	rate: -1 # -1 is 'one-shot/final' domain
+    substitutions: [ ]
+    domainIncludes: []
+	domainFunctionCode: ''
+}
+
+# The standard domains (PlatformLoopDomain, PlatformTimerDomain,
+# PlatformAudioDomain). A program uses one by putting streams in it, and only
+# the domains a program uses are built: their drivers (the framework's
+# runtime/) and the native libraries their resources name.
+#
+# In a built program each domain's driver runs it (driver). A test, or an
+# application that embeds the program, can also call <Domain>_process itself.
+#
+# They are children of RootDomain, so they can read each other's signals. The
+# timer and audio domains run on threads of their own (ExecutionThread).
+
+# The process's main thread. One domain can run on it: the loop domain, or
+# the application that embeds the program.
+resource _MainThread {
+	exclusive: on
+	runtimeSources: ["runtime/driver_mainloop.cpp"]
+}
+
+_domainDefinition DesktopLoopDomain {
+	framework: _DesktopFramework
+	parentDomain: RootDomain
+	rate: 0
+	requiresResources: [_MainThread]
+	driver: "mainLoop"
+	substitutions: [ ]
+	domainIncludes: []
+	domainFunctionCode: ''
+}
+
+resourceConfiguration _TimerRate {
+	name: "Timer rate"
+	type: Real
+	default: 1000
+	minimum: 0.001
+	maximum: 100000
+	runtime: on
+	meta: 'Ticks per second of a timer domain'
+}
+
+# A thread that ticks a domain at its rate
+resource _TimerThread {
+	maxInstances: 8
+	configuration: [_TimerRate]
+	runtimeSources: ["runtime/driver_timer_thread.cpp"]
+}
+
+_domainDefinition DesktopTimerDomain {
+	framework: _DesktopFramework
+	parentDomain: RootDomain
+	rate: 1000
+	execution: ExecutionThread
+	requiresResources: [_TimerThread]
+	driver: "timerThread"
+	substitutions: [ ]
+	domainIncludes: []
+	domainFunctionCode: ''
+}
+
+# Audio input and output through RtAudio (WASAPI on Windows, CoreAudio on
+# macOS, ALSA, PulseAudio or JACK on Linux)
+nativeDependency RtAudio {
+	packageVersion: "6.0.1"
+	url: "https://github.com/thestk/rtaudio/archive/refs/tags/6.0.1.tar.gz"
+	sha256: "7206c8b6cee43b474f43d64988fefaadfdcfc4264ed38d8de5f5d0e6ddb0a123"
+	cmakeTarget: "rtaudio"
+	cmakeOptions: ["RTAUDIO_BUILD_STATIC_LIBS=ON", "RTAUDIO_STATIC_MSVCRT=OFF", "RTAUDIO_BUILD_TESTING=OFF"]
+	license: "RtAudio license (MIT-style)"
+	homepage: "https://www.music.mcgill.ca/~gary/rtaudio/"
+}
+
+resourceConfiguration _AudioDeviceRate {
+	name: "Sample rate"
+	type: Int
+	default: 48000
+	possibleValues: [22050, 44100, 48000, 88200, 96000, 192000]
+	runtime: on
+}
+
+resourceConfiguration _AudioBufferSize {
+	name: "Buffer size"
+	type: Int
+	default: 256
+	minimum: 16
+	maximum: 8192
+	runtime: on
+	meta: 'Frames per audio callback'
+}
+
+resourceConfiguration _AudioDeviceIndex {
+	name: "Audio device"
+	type: Int
+	default: -1
+	runtime: on
+	meta: "RtAudio device id; -1 is the system's default device"
+}
+
+resourceConfiguration _AudioNumInputChannels {
+	name: "Input channels"
+	type: Int
+	default: 0
+	minimum: 0
+	maximum: 64
+	runtime: on
+	meta: 'Input channels to open; no more than AudioIn has'
+}
+
+resourceConfiguration _AudioNumOutputChannels {
+	name: "Output channels"
+	type: Int
+	default: 2
+	minimum: 0
+	maximum: 64
+	runtime: on
+	meta: 'Output channels to open; no more than AudioOut has'
+}
+
+resource _AudioDevice {
+	exclusive: on
+	configuration: [_AudioDeviceRate, _AudioBufferSize, _AudioDeviceIndex, _AudioNumInputChannels, _AudioNumOutputChannels]
+	native: [RtAudio]
+	runtimeSources: ["runtime/driver_rtaudio.cpp"]
+}
+
+_domainDefinition DesktopAudioDomain {
+	framework: _DesktopFramework
+	parentDomain: RootDomain
+	rate: 48000
+	execution: ExecutionThread
+	requiresResources: [_AudioDevice]
+	driver: "rtaudio"
+	substitutions: [ ]
+	domainIncludes: []
+	domainFunctionCode: ''
+}
+
+platformModule __DesktopSleep {
+	inputs: [Real]
+	outputs: []
+	processing: "@__stride_jit_sleep"
+	inherits: [_Signal]
+}

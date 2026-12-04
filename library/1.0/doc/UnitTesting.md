@@ -205,7 +205,7 @@ functionTest AccumulatorResetTest {
 ### Example 4: Domain Pipeline Testing
 ```stride
 _domainDefinition AudioDomain {
-    framework: _JitFramework
+    framework: _DesktopFramework
     rate: 44100
     inputs:  [ signal In  { domain: AudioDomain type: Real } ]
     outputs: [ signal Out { domain: AudioDomain type: Real } ]

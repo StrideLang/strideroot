@@ -2,9 +2,9 @@
 #
 # Demonstrates a multi-parameter delta-timed MIDI-style sequencer with
 # simultaneous zero-delay chord bursting, phase-aligned loopTime, and
-# portable execution on both Desktop (JIT) and hardware boards.
+# portable execution on both Desktop and hardware boards.
 #
-#   stride run SequencerDemo.stride                       # Desktop (JIT)
+#   stride run SequencerDemo.stride                       # Desktop
 #   stride run SequencerDemo.stride -D Target::Uno        # Arduino Uno (flash + COM monitor)
 #   stride run SequencerDemo.stride -D Target::Mega       # Arduino Mega 2560
 #   stride run SequencerDemo.stride -D Target::Pico       # Raspberry Pi Pico
@@ -20,7 +20,7 @@ feature Target {
     default: Desktop
 }
 
-@with(Target::Desktop)    use JIT version 1.0
+@with(Target::Desktop)    use Desktop version 1.0
 @with(Target::Uno)        use AVR version 1.0 on SeqRig
 @with(Target::Mega)       use AVR version 1.0 on SeqRigMega
 @with(Target::Pico)       use Pico version 1.0 on SeqRigPico

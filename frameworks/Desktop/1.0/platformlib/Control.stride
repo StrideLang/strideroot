@@ -1,0 +1,152 @@
+# Stopping, reconfiguring and restarting domains while the program runs.
+# Any domain a driver runs can be controlled; what can be changed in it are
+# the runtime settings (resourceConfiguration with runtime: on) of the
+# resources it holds, such as the audio domain's _AudioDeviceRate or a timer
+# domain's _TimerRate. The compiler checks the domain and setting names.
+#
+#   switch Restart { default: off domain: PlatformLoopDomain }
+#   Restart >> DomainStop(domain: "DesktopAudioDomain");
+#   NewRate >> DomainConfigure(domain: "DesktopAudioDomain" setting: "_AudioDeviceRate");
+#   Restart >> DomainStart(domain: "DesktopAudioDomain");
+#   DomainStatus(domain: "DesktopAudioDomain" setting: "running") >> AudioRunning;
+#
+# DomainStop and DomainStart act while their input is on. They are applied
+# after the current tick, in order, so a domain can stop itself. Stopping
+# runs the domain's onStop streams; starting runs its reset (defaults, then
+# onReset) and uses the settings DomainConfigure gave it.
+
+platformModule _DomainRequest {
+    inputs: [Switch, Int, String, String, Real]
+    outputs: [Int]
+    processing: "%%outtokens:0%% = @__stride_host_domain_request %%intokens:0%%, %%intokens:1%%, %%intokens:2%%, %%intokens:3%%, %%intokens:4%%"
+    inherits: [_Signal]
+}
+
+platformModule _DomainQuery {
+    inputs: [String, String]
+    outputs: [Real]
+    processing: "%%outtokens:0%% = @__stride_host_domain_query %%intokens:0%%, %%intokens:1%%"
+    inherits: [_Signal]
+}
+
+module DomainStop {
+    ports: [
+        mainInputPort InputPort {
+            name: "input"
+            entity: Enable
+            meta: "While on, asks for the domain to stop"
+        },
+        mainOutputPort OutputPort {
+            name: "output"
+            entity: Status
+            meta: "0, or an error from stride_host.h (-2: no such domain)"
+        },
+        propertyInputPort DomainPort {
+            name: "domain"
+            entity: DomainName
+            meta: "The name of the domain to stop"
+        }
+    ]
+    entities: [
+        switch Enable { domain: InputPort.domain default: off },
+        string DomainName { maxSize: 64 domain: InputPort.domain },
+        signal Status { type: Int domain: InputPort.domain default: 0 }
+    ]
+    streams: [
+        [Enable, 0, DomainName, "", 0.0] >> _DomainRequest() >> Status;
+    ]
+    meta: "Stops a domain after the current tick; its onStop streams run first"
+}
+
+module DomainStart {
+    ports: [
+        mainInputPort InputPort {
+            name: "input"
+            entity: Enable
+            meta: "While on, asks for the domain to start"
+        },
+        mainOutputPort OutputPort {
+            name: "output"
+            entity: Status
+            meta: "0, or an error from stride_host.h (-2: no such domain)"
+        },
+        propertyInputPort DomainPort {
+            name: "domain"
+            entity: DomainName
+            meta: "The name of the domain to start"
+        }
+    ]
+    entities: [
+        switch Enable { domain: InputPort.domain default: off },
+        string DomainName { maxSize: 64 domain: InputPort.domain },
+        signal Status { type: Int domain: InputPort.domain default: 0 }
+    ]
+    streams: [
+        [Enable, 1, DomainName, "", 0.0] >> _DomainRequest() >> Status;
+    ]
+    meta: "Starts a stopped domain after the current tick: it resets (onReset runs) and uses the settings DomainConfigure gave it"
+}
+
+module DomainConfigure {
+    ports: [
+        mainInputPort InputPort {
+            name: "input"
+            entity: Value
+            meta: "The setting's new value"
+        },
+        mainOutputPort OutputPort {
+            name: "output"
+            entity: Status
+            meta: "0, or an error from stride_host.h (-4: no such setting, -5: value out of range)"
+        },
+        propertyInputPort DomainPort {
+            name: "domain"
+            entity: DomainName
+            meta: "The domain whose setting changes"
+        },
+        propertyInputPort SettingPort {
+            name: "setting"
+            entity: Setting
+            meta: "A runtime resourceConfiguration of the domain's resources, such as '_AudioDeviceRate'"
+        }
+    ]
+    entities: [
+        signal Value { type: Real domain: InputPort.domain default: 0.0 },
+        string DomainName { maxSize: 64 domain: InputPort.domain },
+        string Setting { maxSize: 64 domain: InputPort.domain },
+        signal Status { type: Int domain: InputPort.domain default: 0 }
+    ]
+    streams: [
+        [on, 2, DomainName, Setting, Value] >> _DomainRequest() >> Status;
+    ]
+    meta: "Sets a domain's runtime setting; the domain uses it the next time it starts"
+}
+
+module DomainStatus {
+    ports: [
+        mainOutputPort OutputPort {
+            name: "output"
+            entity: Value
+            meta: "The value, or NaN when it cannot be read"
+        },
+        propertyInputPort DomainPort {
+            name: "domain"
+            entity: DomainName
+            meta: "The domain to read"
+        },
+        propertyInputPort SettingPort {
+            name: "setting"
+            entity: Setting
+            meta: "'running' (1 or 0), or a runtime setting such as '_AudioDeviceRate': the value in use"
+        }
+    ]
+    entities: [
+        signal Value { type: Real domain: OutputPort.domain default: 0.0 },
+        string DomainName { maxSize: 64 domain: OutputPort.domain },
+        string Setting { maxSize: 64 domain: OutputPort.domain }
+    ]
+    streams: [
+        [DomainName, Setting] >> _DomainQuery() >> Value;
+    ]
+    meta: "Reads whether a domain is running, or the value of one of its settings"
+}

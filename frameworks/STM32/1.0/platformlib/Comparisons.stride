@@ -1,4 +1,4 @@
-# Comparisons, the same as the JIT framework's: llvm:: compare instructions work on
+# Comparisons, the same as the Desktop framework's: llvm:: compare instructions work on
 # any width, so these give i16 and float compares on AVR. Greater@Double_Double
 # calls __stride_Greater_d_dd in the AVR runtime.
 
