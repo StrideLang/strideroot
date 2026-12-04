@@ -56,29 +56,16 @@ module BandLimitedSaw {
             rate: OutputPort.rate
             domain: OutputPort.domain
         },
-        signal PhaseResidue {
-            type: OutputPort.type
-            default: 0.0
-            rate: OutputPort.rate
-            domain: OutputPort.domain
-        },
         signal Phase {
             type: OutputPort.type
             default: 0.0
             rate: OutputPort.rate
             domain: OutputPort.domain
-            reset: ResetPhase
         },
-        trigger ResetPhase {},
+        # Wraps the phase into [0, 1), keeping what it went past 1
         reaction CorrectPhase {
-            terminateWhen: CorrectPhase_Done
-            onTermination: ResetPhase
-            entities: [
-                trigger CorrectPhase_Done {}
-            ]
             streams: [
-                Phase - 1.0 >> PhaseResidue;
-                on >> CorrectPhase_Done;
+                Phase - 1.0 >> Phase;
             ]
         }
     ]

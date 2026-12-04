@@ -65,7 +65,7 @@ module Log {
 			type: ValuePort.type
 			domain: ValuePort.domain
 		},
-		signal Tag { default: "INFO" }
+		string Tag { default: "INFO" }
 	]
 	streams: [
 		[Tag, Value] >> __ConsoleLog();

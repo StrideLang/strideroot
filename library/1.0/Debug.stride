@@ -68,7 +68,7 @@ module Probe {
 	entities: [
 		signal Input {},
 		signal Output {},
-		value Label { default: "Probe" },
+		string Label { default: "Probe" },
 		reaction Tap {
 			streams: [
 				Input >> __DebugPrint();

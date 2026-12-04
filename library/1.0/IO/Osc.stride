@@ -28,8 +28,8 @@ module Out {
 		}
 	]
 	entities: [
-		signal Address { default: "/Stride" },
-		signal Host { default: "127.0.0.1" },
+		string Address { default: "/Stride" },
+		string Host { default: "127.0.0.1" },
 		signal Port { default: 9010 },
 		signal Input { domain: InputPort.domain }
 	]
@@ -63,8 +63,8 @@ module In {
 		}
 	]
 	entities: [
-		signal Address { default: "/Stride" },
-		signal Host { default: "127.0.0.1" },
+		string Address { default: "/Stride" },
+		string Host { default: "127.0.0.1" },
 		signal Port { default: 9011 },
 		_oscInType OscInNode {}
 	]
