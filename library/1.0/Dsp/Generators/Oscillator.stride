@@ -43,7 +43,7 @@ module Oscillator {
             type: OutputPort.type
             default: 0.0
         },
-        trigger Reset {},
+        switch Reset { default: off },
         signal Phase {
             type: OutputPort.type
             default: 0.0
