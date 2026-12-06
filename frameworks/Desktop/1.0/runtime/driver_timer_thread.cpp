@@ -38,7 +38,7 @@ struct TimerThread {
 };
 
 int create(const StrideDomainInfo *domain, void *state, void **instance) {
-  double rate = domain->rate > 0 ? domain->rate : 1000.0;
+  double rate = domain->default_rate > 0 ? domain->default_rate : 1000.0;
   *instance = new TimerThread{domain, state, rate, rate};
   return STRIDE_HOST_OK;
 }

@@ -30,7 +30,8 @@ signal Passes { type: Int default: 0 domain: PlatformLoopDomain }
 switch Restart { default: off domain: PlatformLoopDomain }
 signal Running { type: Real default: 0.0 domain: PlatformLoopDomain }
 signal Buffer { type: Real default: 0.0 domain: PlatformLoopDomain }
-string Line { maxSize: 64 domain: PlatformLoopDomain }
+signal Rate { type: Real default: 0.0 domain: PlatformLoopDomain }
+string Line { maxSize: 80 domain: PlatformLoopDomain }
 
 Passes + 1 >> Passes;
 [Passes, 10] >> Equal() >> Restart;
@@ -41,7 +42,8 @@ Restart >> DomainStart(domain: "DesktopAudioDomain");
 
 DomainStatus(domain: "DesktopAudioDomain" setting: "running") >> Running;
 DomainStatus(domain: "DesktopAudioDomain" setting: "_AudioBufferSize") >> Buffer;
-[ "pass {}: audio running {}, buffer {} frames", Passes, Running, Buffer ] >> Format() >> Line;
+DomainStatus(domain: "DesktopAudioDomain" setting: "rate") >> Rate;
+[ "pass {}: audio running {} at {} Hz, buffer {} frames", Passes, Running, Rate, Buffer ] >> Format() >> Line;
 Line >> PrintLn();
 
 0.5 >> Sleep(domain: PlatformLoopDomain);

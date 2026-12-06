@@ -37,6 +37,10 @@ What a domain brings into a build is data in `frameworks/Desktop/1.0`:
 - The `resource`s it requires (`requiresResources`) name the driver's source
   (`runtimeSources`) and the native libraries it needs (`native`, a
   `nativeDependency` with its URL, hash and CMake target).
+- A native library is downloaded once, checked against its `sha256`, into
+  `strideroot/local/native/<name>-<version>/` (with `tools/Providers.stride`'s
+  archive provider), and every project uses that copy. A project moved to
+  another computer downloads it itself (FetchContent).
 - The compiler's resource plan (`ResourceResolver`, stridegen) finds the active
   domains, the resources each holds, and from them the drivers, sources and
   libraries. `stride build -v` lists them, and
@@ -85,9 +89,17 @@ a domain itself (a library build, a plugin host with its own audio callback)
 registers its own handlers with `stride_host_set_domain_control`, and the
 program's `DomainStop` and friends then reach them.
 
-Not yet: Stride code that uses a domain's rate (an oscillator's phase
-increment) still sees the compiled rate after `_AudioDeviceRate` or
-`_TimerRate` changes. Domains with a runtime rate are the next step.
+The timer and audio domains take their rate from a runtime setting
+(`rate: _TimerRate`, `rate: _AudioDeviceRate`). Code that uses a port's rate
+(an `Oscillator`'s phase step, a filter's coefficients) reads it from
+`__stride_rate_<Domain>`, which the runtime sets to the configured rate before
+the domain's reset, so it follows `DomainConfigure`. Two limits:
+
+- A subdomain cannot tick at a rate of its own inside such a domain (its
+  ratio would be fixed when compiled): that is a compile error.
+- Constants that name a rate (`PlatformAudioRate`) are still the compiled
+  value; use the port's rate (`OutputPort.rate`) or
+  `DomainStatus(setting: "_AudioDeviceRate")`.
 
 ## The domain table
 
@@ -100,9 +112,17 @@ extern const StrideDomainInfo stride_program_domains[];
 extern const uint32_t stride_program_domain_count;
 ```
 
-Each entry has the domain's name, parent, driver, rate, execution, the size
+Each entry has the domain's name, parent, driver, default rate, execution, the size
 and alignment of its state block, and `load`, `init`, `reset`, `process` and
-`stop`, each taking the state block. A runtime needs nothing else about the
+`stop`, each taking the state block. A domain whose rate is a runtime setting
+also has `rate_setting` and `rate_variable`, where a runtime writes the rate
+it runs the domain at.
+
+The default rate is only the rate a domain starts with. After
+`DomainConfigure` and a restart it can run at another one, and a driver may
+settle on a nearby rate (an audio device). `stride_host_domain_rate(domain)`
+gives the rate it runs at now, and so does
+`DomainStatus(domain: "DesktopAudioDomain" setting: "rate")` in Stride. A runtime needs nothing else about the
 program, so the same table serves the desktop runtime, an application that
 embeds the program, and ports to Zephyr, FreeRTOS or Pigweed: each provides
 drivers (threads, timers, audio) for the table's domains.
@@ -122,3 +142,5 @@ const bool kRegistered = (stride_host_register_driver(&kDriver), true);
 
 A domain uses it with `driver: "myDriver"`, and a resource it requires lists
 the file in `runtimeSources`.
+
+What is not done yet: [desktop-followups.md](desktop-followups.md).

@@ -6,20 +6,20 @@
 platformModule _GpioWrite {
     inputs: [Switch, UInt32, UInt32, UInt32, UInt32, Switch]
     outputs: []
-    processing: "@__stride_jit_gpio_write"
+    processing: "@__stride_rt_gpio_write"
     inherits: [_Signal]
 }
 
 platformModule _GpioRead {
     inputs: [UInt32, UInt32]
     outputs: [Switch]
-    processing: "@__stride_jit_gpio_read"
+    processing: "@__stride_rt_gpio_read"
     inherits: [_Signal]
 }
 
 platformModule _GpioModify {
     inputs: [UInt32, UInt32, UInt32, Switch]
     outputs: []
-    processing: "@__stride_jit_gpio_modify"
+    processing: "@__stride_rt_gpio_modify"
     inherits: [_Signal]
 }

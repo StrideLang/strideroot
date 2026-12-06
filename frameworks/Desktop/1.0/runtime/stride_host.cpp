@@ -36,6 +36,9 @@ struct Domain {
   bool running = false;
   StrideDomainControl control{};
   bool hasControl = false;
+  // The rate DomainConfigure gave a domain whose rate is a runtime setting
+  bool hasPendingRate = false;
+  double pendingRate = 0.0;
   std::mutex mutex; // one control call at a time
 };
 
@@ -150,6 +153,39 @@ void freeState(void *state) {
 #endif
 }
 
+// After a setting was configured: a domain's rate setting is also the rate
+// its code reads (rate_variable), written before its next reset
+int noteConfigured(Domain &domain, const char *setting, double value,
+                   int result) {
+  if (result == STRIDE_HOST_OK && setting && domain.info &&
+      domain.info->rate_setting && domain.info->rate_variable &&
+      std::strcmp(setting, domain.info->rate_setting) == 0) {
+    domain.hasPendingRate = true;
+    domain.pendingRate = value;
+  }
+  return result;
+}
+
+void applyPendingRate(Domain &domain) {
+  if (domain.hasPendingRate && domain.info->rate_variable) {
+    *domain.info->rate_variable = domain.pendingRate;
+  }
+}
+
+// After a driver started a domain: it may settle on a nearby rate (an audio
+// device), and the domain's code reads the one it runs at
+void readDriverRate(Domain &domain) {
+  const StrideDomainInfo *info = domain.info;
+  double actual = 0.0;
+  if (info && info->rate_setting && info->rate_variable && domain.driver &&
+      domain.driver->status &&
+      domain.driver->status(domain.instance, info->rate_setting, &actual) ==
+          STRIDE_HOST_OK &&
+      actual > 0 && actual != *info->rate_variable) {
+    *info->rate_variable = actual;
+  }
+}
+
 Domain *domainAt(uint32_t index) {
   auto &all = domains();
   return index < all.size() ? &all[index] : nullptr;
@@ -219,9 +255,19 @@ int stride_host_start(const StrideDomainInfo *table, uint32_t count) {
       domain.info->init(domain.state);
     }
   }
+  // A rate configured while initializing: the domain's code uses it from
+  // the start, so it is reset again with it
+  for (auto &domain : all) {
+    if (domain.hasPendingRate && domain.info->rate_variable) {
+      applyPendingRate(domain);
+      if (domain.info->reset) {
+        domain.info->reset(domain.state);
+      }
+    }
+  }
   // One-shot domains run once now
   for (auto &domain : all) {
-    if (domain.info->rate < 0 && !domain.info->driver &&
+    if (domain.info->default_rate < 0 && !domain.info->driver &&
         domain.info->process) {
       domain.info->process(domain.state);
     }
@@ -233,6 +279,7 @@ int stride_host_start(const StrideDomainInfo *table, uint32_t count) {
     }
     if (domain.driver->start(domain.instance) == STRIDE_HOST_OK) {
       domain.running = true;
+      readDriverRate(domain);
     } else {
       std::fprintf(stderr, "stride: %s could not start\n", domain.info->name);
       result = STRIDE_HOST_ERROR;
@@ -250,7 +297,13 @@ void stride_host_run_main(void) {
       return;
     }
   }
-  while (!g_quit.load()) {
+  // A program whose domains no driver runs (only one-shot domains, or
+  // domains the application steps) has finished
+  bool anyDriven = false;
+  for (const auto &domain : domains()) {
+    anyDriven = anyDriven || domain.driver != nullptr;
+  }
+  while (anyDriven && !g_quit.load()) {
     std::this_thread::sleep_for(std::chrono::milliseconds(20));
   }
 }
@@ -342,13 +395,15 @@ int stride_host_domain_start(uint32_t index) {
   if (domain->running) {
     return STRIDE_HOST_OK;
   }
-  // A restarted domain starts clean: defaults, then onReset
+  // A restarted domain starts clean, at its new rate: defaults, then onReset
+  applyPendingRate(*domain);
   if (domain->info->reset) {
     domain->info->reset(domain->state);
   }
   int result = domain->driver->start(domain->instance);
   if (result == STRIDE_HOST_OK) {
     domain->running = true;
+    readDriverRate(*domain);
   }
   return result;
 }
@@ -362,14 +417,17 @@ int stride_host_domain_configure(uint32_t index, const char *setting,
   std::lock_guard<std::mutex> lock(domain->mutex);
   if (domain->hasControl) {
     return domain->control.configure
-               ? domain->control.configure(domain->control.user, setting,
-                                           value)
+               ? noteConfigured(*domain, setting, value,
+                                domain->control.configure(domain->control.user,
+                                                          setting, value))
                : STRIDE_HOST_NO_CONTROL;
   }
   if (!domain->driver || !domain->driver->configure) {
     return STRIDE_HOST_NO_CONTROL;
   }
-  return domain->driver->configure(domain->instance, setting, value);
+  return noteConfigured(
+      *domain, setting, value,
+      domain->driver->configure(domain->instance, setting, value));
 }
 
 int stride_host_domain_status(uint32_t index, const char *setting,
@@ -393,6 +451,36 @@ int stride_host_domain_status(uint32_t index, const char *setting,
 int stride_host_domain_running(uint32_t index) {
   Domain *domain = domainAt(index);
   return domain && domain->running ? 1 : 0;
+}
+
+double stride_host_domain_rate(uint32_t index) {
+  Domain *domain = domainAt(index);
+  if (!domain || !domain->info) {
+    return std::numeric_limits<double>::quiet_NaN();
+  }
+  const StrideDomainInfo *info = domain->info;
+  // What the driver runs it at, when it says (not while it is being stopped)
+  if (info->rate_setting) {
+    std::unique_lock<std::mutex> lock(domain->mutex, std::try_to_lock);
+    if (lock.owns_lock()) {
+      double value = 0.0;
+      int result = STRIDE_HOST_NO_CONTROL;
+      if (domain->hasControl && domain->control.status) {
+        result = domain->control.status(domain->control.user,
+                                        info->rate_setting, &value);
+      } else if (domain->driver && domain->driver->status) {
+        result = domain->driver->status(domain->instance, info->rate_setting,
+                                        &value);
+      }
+      if (result == STRIDE_HOST_OK && value > 0) {
+        return value;
+      }
+    }
+  }
+  if (info->rate_variable) {
+    return *info->rate_variable;
+  }
+  return info->default_rate;
 }
 
 void *stride_host_domain_state(uint32_t index) {
@@ -444,14 +532,18 @@ int32_t __stride_host_domain_request(bool enable, int32_t operation,
     const std::string name = toString(setting);
     if (domain->hasControl) {
       return domain->control.configure
-                 ? domain->control.configure(domain->control.user,
-                                             name.c_str(), value)
+                 ? noteConfigured(*domain, name.c_str(), value,
+                                  domain->control.configure(
+                                      domain->control.user, name.c_str(),
+                                      value))
                  : STRIDE_HOST_NO_CONTROL;
     }
     if (!domain->driver || !domain->driver->configure) {
       return STRIDE_HOST_NO_CONTROL;
     }
-    return domain->driver->configure(domain->instance, name.c_str(), value);
+    return noteConfigured(
+        *domain, name.c_str(), value,
+        domain->driver->configure(domain->instance, name.c_str(), value));
   }
   default:
     return STRIDE_HOST_ERROR;
@@ -467,8 +559,11 @@ double __stride_host_domain_query(const StrideStringArg *domainName,
   if (index < 0) {
     return nan;
   }
-  Domain *domain = domainAt(static_cast<uint32_t>(index));
   const std::string name = toString(setting);
+  if (name == "rate") {
+    return stride_host_domain_rate(static_cast<uint32_t>(index));
+  }
+  Domain *domain = domainAt(static_cast<uint32_t>(index));
   std::unique_lock<std::mutex> lock(domain->mutex, std::try_to_lock);
   if (!lock.owns_lock()) {
     return nan;

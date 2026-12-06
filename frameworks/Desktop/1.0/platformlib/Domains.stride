@@ -68,7 +68,7 @@ resource _TimerThread {
 _domainDefinition DesktopTimerDomain {
 	framework: _DesktopFramework
 	parentDomain: RootDomain
-	rate: 1000
+	rate: _TimerRate # a runtime setting: DomainConfigure changes it
 	execution: ExecutionThread
 	requiresResources: [_TimerThread]
 	driver: "timerThread"
@@ -145,7 +145,7 @@ resource _AudioDevice {
 _domainDefinition DesktopAudioDomain {
 	framework: _DesktopFramework
 	parentDomain: RootDomain
-	rate: 48000
+	rate: _AudioDeviceRate # a runtime setting: DomainConfigure changes it
 	execution: ExecutionThread
 	requiresResources: [_AudioDevice]
 	driver: "rtaudio"
@@ -157,6 +157,6 @@ _domainDefinition DesktopAudioDomain {
 platformModule __DesktopSleep {
 	inputs: [Real]
 	outputs: []
-	processing: "@__stride_jit_sleep"
+	processing: "@__stride_rt_sleep"
 	inherits: [_Signal]
 }

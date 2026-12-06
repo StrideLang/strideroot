@@ -90,6 +90,12 @@ int stride_host_domain_configure(uint32_t domain, const char *setting,
 int stride_host_domain_status(uint32_t domain, const char *setting,
                               double *value);
 int stride_host_domain_running(uint32_t domain);
+/* The rate a domain runs at now, in ticks per second. The table's
+   default_rate is only the rate it starts with: a domain whose rate is a
+   runtime setting runs at the rate DomainConfigure gave it once restarted,
+   and a driver may settle on a nearby rate (an audio device). NaN when there
+   is no such domain. */
+double stride_host_domain_rate(uint32_t domain);
 /* The state block the runtime allocated for a domain */
 void *stride_host_domain_state(uint32_t domain);
 

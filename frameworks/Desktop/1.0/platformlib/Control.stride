@@ -137,7 +137,7 @@ module DomainStatus {
         propertyInputPort SettingPort {
             name: "setting"
             entity: Setting
-            meta: "'running' (1 or 0), or a runtime setting such as '_AudioDeviceRate': the value in use"
+            meta: "'running' (1 or 0), 'rate' (the rate the domain runs at now: a restart after DomainConfigure changes it), or a runtime setting such as '_AudioDeviceRate': the value in use"
         }
     ]
     entities: [

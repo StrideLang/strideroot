@@ -71,8 +71,8 @@ int create(const StrideDomainInfo *domain, void *state, void **instance) {
   auto *audio = new AudioDomain;
   audio->domain = domain;
   audio->state = state;
-  if (domain->rate > 0) {
-    audio->settings.rate = domain->rate;
+  if (domain->default_rate > 0) {
+    audio->settings.rate = domain->default_rate;
   }
   *instance = audio;
   return STRIDE_HOST_OK;
