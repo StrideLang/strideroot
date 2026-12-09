@@ -459,26 +459,29 @@ double stride_host_domain_rate(uint32_t index) {
     return std::numeric_limits<double>::quiet_NaN();
   }
   const StrideDomainInfo *info = domain->info;
-  // What the driver runs it at, when it says (not while it is being stopped)
-  if (info->rate_setting) {
+  // What the driver runs it at, when it says (not while it is being
+  // stopped): its "rate" (an audio block domain's is blocks per second),
+  // else the value of its rate setting
+  {
     std::unique_lock<std::mutex> lock(domain->mutex, std::try_to_lock);
     if (lock.owns_lock()) {
-      double value = 0.0;
-      int result = STRIDE_HOST_NO_CONTROL;
-      if (domain->hasControl && domain->control.status) {
-        result = domain->control.status(domain->control.user,
-                                        info->rate_setting, &value);
-      } else if (domain->driver && domain->driver->status) {
-        result = domain->driver->status(domain->instance, info->rate_setting,
-                                        &value);
-      }
-      if (result == STRIDE_HOST_OK && value > 0) {
-        return value;
+      for (const char *setting : {"rate", info->rate_setting}) {
+        if (!setting) {
+          continue;
+        }
+        double value = 0.0;
+        int result = STRIDE_HOST_NO_CONTROL;
+        if (domain->hasControl && domain->control.status) {
+          result =
+              domain->control.status(domain->control.user, setting, &value);
+        } else if (domain->driver && domain->driver->status) {
+          result = domain->driver->status(domain->instance, setting, &value);
+        }
+        if (result == STRIDE_HOST_OK && value > 0) {
+          return value;
+        }
       }
     }
-  }
-  if (info->rate_variable) {
-    return *info->rate_variable;
   }
   return info->default_rate;
 }

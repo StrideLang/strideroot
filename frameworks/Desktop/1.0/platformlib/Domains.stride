@@ -135,20 +135,54 @@ resourceConfiguration _AudioNumOutputChannels {
 	meta: 'Output channels to open; no more than AudioOut has'
 }
 
+resourceConfiguration _AudioBlockSize {
+	name: "Block size"
+	type: Int
+	default: 64
+	possibleValues: [16, 32, 64, 128, 256, 512, 1024]
+	meta: 'Frames per audio block: the audio domain runs this many times per tick of the audio block domain. Fixed when the program is built.'
+}
+
 resource _AudioDevice {
 	exclusive: on
-	configuration: [_AudioDeviceRate, _AudioBufferSize, _AudioDeviceIndex, _AudioNumInputChannels, _AudioNumOutputChannels]
+	configuration: [_AudioDeviceRate, _AudioBufferSize, _AudioDeviceIndex, _AudioNumInputChannels, _AudioNumOutputChannels, _AudioBlockSize]
 	native: [RtAudio]
 	runtimeSources: ["runtime/driver_rtaudio.cpp"]
 }
 
-_domainDefinition DesktopAudioDomain {
+# Audio runs in blocks. The driver hands the audio block domain a block of
+# _AudioBlockSize frames (AudioBlockRead, AudioBlockWrite), and its process
+# runs the audio domain once per frame of the block (AudioIn, AudioOut).
+# Block code runs before the block's frames.
+#
+# Stopping, configuring and starting audio act on DesktopAudioBlockDomain,
+# which the driver runs.
+_domainDefinition DesktopAudioBlockDomain {
 	framework: _DesktopFramework
 	parentDomain: RootDomain
-	rate: _AudioDeviceRate # a runtime setting: DomainConfigure changes it
+	rate: _AudioDeviceRate / _AudioBlockSize
 	execution: ExecutionThread
 	requiresResources: [_AudioDevice]
 	driver: "rtaudio"
+	substitutions: [ ]
+	domainIncludes: []
+	domainFunctionCode: ''
+}
+
+# A frame of the current audio block: the audio domain works on the device
+# through it, while only the block domain claims the device
+resource _AudioFrame {
+	dependsOn: [_AudioDevice]
+}
+
+_domainDefinition DesktopAudioDomain {
+	framework: _DesktopFramework
+	parentDomain: DesktopAudioBlockDomain
+	rate: _AudioDeviceRate # a runtime setting: DomainConfigure changes it
+	# Runs inside the block domain's process, once per frame of the block
+	execution: ExecutionInline
+	requiresResources: [_AudioFrame]
+	tickFunction: "__stride_audio_next_frame"
 	substitutions: [ ]
 	domainIncludes: []
 	domainFunctionCode: ''

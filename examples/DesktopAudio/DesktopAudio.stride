@@ -1,18 +1,19 @@
 # A sine tone on the audio device, and a main loop that reports on it and,
 # after five seconds, stops and restarts the audio (DomainStop, DomainStart).
-# The audio uses 512-frame buffers, set with DomainConfigure.
+# The audio uses 512-frame device buffers, set with DomainConfigure.
 #
 #   stride run DesktopAudio.stride       # builds DesktopAudio_desktop/ and runs it
 #   stride build DesktopAudio.stride     # only writes the CMake project
 #
-# Putting streams in the audio domain is what brings in the audio driver
+# Putting streams in the audio domains is what brings in the audio driver
 # (RtAudio); the loop domain brings the main loop. See doc/desktop.md.
 
 use Desktop version 1.0
 
 import Strings
 
-# ---- Audio: 440 Hz at a fifth of full scale on both channels
+# ---- Audio, per frame: 440 Hz at a fifth of full scale on both channels.
+# The audio domain runs once per frame of each block.
 signal Phase { type: Real default: 0.0 domain: PlatformAudioDomain }
 signal Wave { type: Real default: 0.0 domain: PlatformAudioDomain }
 signal Sample { type: Real default: 0.0 domain: PlatformAudioDomain }
@@ -23,27 +24,37 @@ Wave * 0.2 >> Sample;
 Sample >> AudioOut(channel: 0);
 Sample >> AudioOut(channel: 1);
 
+# ---- Audio, per block: the audio block domain runs once per block of
+# _AudioBlockSize (64) frames, before the block's frames
+signal Blocks { type: Int default: 0 domain: PlatformAudioBlockDomain }
+Blocks + 1 >> Blocks;
+
 # ---- Main loop: twice a second, report; at 5 s, restart the audio.
-# DomainConfigure stores the buffer size; the audio domain uses it each time
-# it starts, the first time included.
+# Audio is stopped, configured and started through the block domain, which
+# the driver runs. DomainConfigure stores the buffer size; the audio uses it
+# each time it starts, the first time included.
 signal Passes { type: Int default: 0 domain: PlatformLoopDomain }
 switch Restart { default: off domain: PlatformLoopDomain }
 signal Running { type: Real default: 0.0 domain: PlatformLoopDomain }
 signal Buffer { type: Real default: 0.0 domain: PlatformLoopDomain }
-signal Rate { type: Real default: 0.0 domain: PlatformLoopDomain }
-string Line { maxSize: 80 domain: PlatformLoopDomain }
+signal SampleRate { type: Real default: 0.0 domain: PlatformLoopDomain }
+signal BlockRate { type: Real default: 0.0 domain: PlatformLoopDomain }
+signal SeenBlocks { type: Int default: 0 domain: PlatformLoopDomain }
+string Line { maxSize: 96 domain: PlatformLoopDomain }
 
 Passes + 1 >> Passes;
 [Passes, 10] >> Equal() >> Restart;
 
-512.0 >> DomainConfigure(domain: "DesktopAudioDomain" setting: "_AudioBufferSize");
-Restart >> DomainStop(domain: "DesktopAudioDomain");
-Restart >> DomainStart(domain: "DesktopAudioDomain");
+512.0 >> DomainConfigure(domain: "DesktopAudioBlockDomain" setting: "_AudioBufferSize");
+Restart >> DomainStop(domain: "DesktopAudioBlockDomain");
+Restart >> DomainStart(domain: "DesktopAudioBlockDomain");
 
-DomainStatus(domain: "DesktopAudioDomain" setting: "running") >> Running;
-DomainStatus(domain: "DesktopAudioDomain" setting: "_AudioBufferSize") >> Buffer;
-DomainStatus(domain: "DesktopAudioDomain" setting: "rate") >> Rate;
-[ "pass {}: audio running {} at {} Hz, buffer {} frames", Passes, Running, Rate, Buffer ] >> Format() >> Line;
+DomainStatus(domain: "DesktopAudioBlockDomain" setting: "running") >> Running;
+DomainStatus(domain: "DesktopAudioBlockDomain" setting: "_AudioBufferSize") >> Buffer;
+DomainStatus(domain: "DesktopAudioBlockDomain" setting: "_AudioDeviceRate") >> SampleRate;
+DomainStatus(domain: "DesktopAudioBlockDomain" setting: "rate") >> BlockRate;
+Blocks >> SeenBlocks;
+[ "pass {}: audio {} at {} Hz, {} blocks/s, buffer {}, blocks {}", Passes, Running, SampleRate, BlockRate, Buffer, SeenBlocks ] >> Format() >> Line;
 Line >> PrintLn();
 
 0.5 >> Sleep(domain: PlatformLoopDomain);

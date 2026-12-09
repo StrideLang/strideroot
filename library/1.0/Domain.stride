@@ -228,6 +228,13 @@ type _DomainDefinition {
 			required: off
 			meta: "What runs the domain's process in a built program: a driver of the framework's runtime, such as 'mainLoop', 'timerThread' or 'rtaudio'. none: the host application steps the domain itself."
 		},
+		typeProperty TickFunction {
+			name: "tickFunction"
+			allowedTypes: constrainedEntity { allowed: [_StringLiteral, _NoneLiteral] }
+			default: none
+			required: off
+			meta: "A C function of the framework's runtime, with no arguments and no result, that the domain's process calls at the start of every tick, whoever runs it (a driver, or a parent domain's loop). The desktop audio domain uses it to move to the next frame of the audio block."
+		},
 		typeProperty Controllable {
 			name: "controllable"
 			allowedTypes: constrainedEntity { allowed: [_SwitchLiteral, _NoneLiteral] }

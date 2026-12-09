@@ -1,9 +1,20 @@
 /*
     Stride desktop runtime: the "rtaudio" driver.
 
-    Runs a domain (the audio domain) in RtAudio's callback, once per frame.
-    AudioIn and AudioOut read and write the current frame through
-    __stride_audio_in and __stride_audio_out.
+    Runs the audio block domain in RtAudio's callback, once per block of
+    _AudioBlockSize frames. The block domain's process runs the audio domain
+    once per frame of the block (a loop the compiler makes, because the
+    audio domain's rate is _AudioBlockSize times the block domain's); the
+    audio domain's tickFunction, __stride_audio_next_frame, moves to the next
+    frame at the start of each of its ticks.
+
+    - AudioIn and AudioOut (in the audio domain) read and write the current
+      frame: __stride_audio_in, __stride_audio_out.
+    - AudioBlockRead and AudioBlockWrite (in the block domain) read and write
+      any frame of the block: __stride_audio_block_read, _write.
+
+    The device's buffer can be any size: frames go through a FIFO of one
+    block, so the program hears its input one block later.
 
     Settings (DomainConfigure), applied when the domain starts:
       _AudioDeviceRate, _AudioBufferSize, _AudioDeviceIndex (-1: default),
@@ -17,17 +28,14 @@
 
 #include <RtAudio.h>
 
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <memory>
+#include <vector>
 
 namespace {
-
-// The frame the audio domain's process is working on
-thread_local const float *g_in = nullptr;
-thread_local float *g_out = nullptr;
-thread_local unsigned g_inChannels = 0;
-thread_local unsigned g_outChannels = 0;
 
 struct Settings {
   double rate = 48000;
@@ -37,102 +45,151 @@ struct Settings {
   double outChannels = 2;
 };
 
-struct AudioDomain {
+struct AudioBlocks {
   const StrideDomainInfo *domain = nullptr;
   void *state = nullptr;
-  Settings settings; // applied on the next start
-  Settings active;   // of the open stream
+  unsigned blockSize = 1; // frames per tick of the domain
+  Settings settings;      // applied on the next start
+  Settings active;        // of the open stream
   std::unique_ptr<RtAudio> audio;
+
+  // The block the domain works on: input frames, and the output it writes
+  unsigned ins = 0;
+  unsigned outs = 0;
+  std::vector<float> inBlock;
+  std::vector<float> outBlock;
+  // The FIFO: the device's frames fill fifoIn, and take the previous
+  // block's output from fifoOut
+  std::vector<float> fifoIn;
+  std::vector<float> fifoOut;
+  unsigned position = 0;
+  int frame = -1; // the audio domain's current frame in the block
 };
+
+// The block the running process works on (the audio thread's)
+thread_local AudioBlocks *g_blocks = nullptr;
+
+void runBlock(AudioBlocks *blocks) {
+  std::copy(blocks->fifoIn.begin(), blocks->fifoIn.end(),
+            blocks->inBlock.begin());
+  std::fill(blocks->outBlock.begin(), blocks->outBlock.end(), 0.0f);
+  blocks->frame = -1;
+  g_blocks = blocks;
+  blocks->domain->process(blocks->state);
+  g_blocks = nullptr;
+  std::copy(blocks->outBlock.begin(), blocks->outBlock.end(),
+            blocks->fifoOut.begin());
+}
 
 int callback(void *outputBuffer, void *inputBuffer, unsigned int frames,
              double, RtAudioStreamStatus, void *userData) {
-  auto *audio = static_cast<AudioDomain *>(userData);
-  const unsigned ins = static_cast<unsigned>(audio->active.inChannels);
-  const unsigned outs = static_cast<unsigned>(audio->active.outChannels);
+  auto *blocks = static_cast<AudioBlocks *>(userData);
   const float *in = static_cast<const float *>(inputBuffer);
   float *out = static_cast<float *>(outputBuffer);
-  g_inChannels = in ? ins : 0;
-  g_outChannels = out ? outs : 0;
+  const unsigned ins = blocks->ins;
+  const unsigned outs = blocks->outs;
   for (unsigned i = 0; i < frames; ++i) {
-    g_in = in ? in + i * ins : nullptr;
-    g_out = out ? out + i * outs : nullptr;
-    if (g_out) {
-      std::memset(g_out, 0, outs * sizeof(float));
+    const unsigned p = blocks->position;
+    if (ins > 0 && in) {
+      std::memcpy(&blocks->fifoIn[p * ins], in + i * ins, ins * sizeof(float));
     }
-    audio->domain->process(audio->state);
+    if (out && outs > 0) {
+      std::memcpy(out + i * outs, &blocks->fifoOut[p * outs],
+                  outs * sizeof(float));
+    }
+    if (++blocks->position == blocks->blockSize) {
+      blocks->position = 0;
+      runBlock(blocks);
+    }
   }
-  g_in = nullptr;
-  g_out = nullptr;
   return 0;
 }
 
 int create(const StrideDomainInfo *domain, void *state, void **instance) {
-  auto *audio = new AudioDomain;
-  audio->domain = domain;
-  audio->state = state;
-  if (domain->default_rate > 0) {
-    audio->settings.rate = domain->default_rate;
+  auto *blocks = new AudioBlocks;
+  blocks->domain = domain;
+  blocks->state = state;
+  // The sample rate is the rate variable's (the audio domain's rate); the
+  // domain's own rate is the block rate
+  if (domain->rate_variable && *domain->rate_variable > 0) {
+    blocks->settings.rate = *domain->rate_variable;
+  } else if (domain->default_rate > 0) {
+    blocks->settings.rate = domain->default_rate;
   }
-  *instance = audio;
+  if (domain->rate_variable && domain->default_rate > 0) {
+    blocks->blockSize = static_cast<unsigned>(
+        std::lround(blocks->settings.rate / domain->default_rate));
+    blocks->blockSize = std::max(1u, blocks->blockSize);
+  }
+  *instance = blocks;
   return STRIDE_HOST_OK;
 }
 
 int start(void *instance) {
-  auto *audio = static_cast<AudioDomain *>(instance);
-  if (audio->audio && audio->audio->isStreamRunning()) {
+  auto *blocks = static_cast<AudioBlocks *>(instance);
+  if (blocks->audio && blocks->audio->isStreamRunning()) {
     return STRIDE_HOST_OK;
   }
-  if (audio->audio && audio->audio->isStreamOpen()) {
-    audio->audio->closeStream();
+  if (blocks->audio && blocks->audio->isStreamOpen()) {
+    blocks->audio->closeStream();
   }
-  audio->audio = std::make_unique<RtAudio>();
-  audio->audio->showWarnings(false);
-  if (audio->audio->getDeviceCount() == 0) {
+  blocks->audio = std::make_unique<RtAudio>();
+  blocks->audio->showWarnings(false);
+  if (blocks->audio->getDeviceCount() == 0) {
     std::fprintf(stderr, "stride: no audio devices\n");
     return STRIDE_HOST_ERROR;
   }
-  const Settings &s = audio->settings;
+  const Settings &s = blocks->settings;
   RtAudio::StreamParameters outParams;
   RtAudio::StreamParameters inParams;
   outParams.deviceId = s.device >= 0 ? static_cast<unsigned>(s.device)
-                                     : audio->audio->getDefaultOutputDevice();
+                                     : blocks->audio->getDefaultOutputDevice();
   outParams.nChannels = static_cast<unsigned>(s.outChannels);
   inParams.deviceId = s.device >= 0 ? static_cast<unsigned>(s.device)
-                                    : audio->audio->getDefaultInputDevice();
+                                    : blocks->audio->getDefaultInputDevice();
   inParams.nChannels = static_cast<unsigned>(s.inChannels);
+
+  // The block and the FIFO, for the channels this stream opens
+  blocks->ins = static_cast<unsigned>(s.inChannels);
+  blocks->outs = static_cast<unsigned>(s.outChannels);
+  blocks->inBlock.assign(blocks->blockSize * blocks->ins, 0.0f);
+  blocks->outBlock.assign(blocks->blockSize * blocks->outs, 0.0f);
+  blocks->fifoIn.assign(blocks->blockSize * blocks->ins, 0.0f);
+  blocks->fifoOut.assign(blocks->blockSize * blocks->outs, 0.0f);
+  blocks->position = 0;
+
   unsigned int frames = static_cast<unsigned>(s.bufferSize);
-  audio->active = s;
-  RtAudioErrorType err = audio->audio->openStream(
+  blocks->active = s;
+  RtAudioErrorType err = blocks->audio->openStream(
       s.outChannels > 0 ? &outParams : nullptr,
       s.inChannels > 0 ? &inParams : nullptr, RTAUDIO_FLOAT32,
-      static_cast<unsigned>(s.rate), &frames, &callback, audio);
+      static_cast<unsigned>(s.rate), &frames, &callback, blocks);
   if (err != RTAUDIO_NO_ERROR) {
     std::fprintf(stderr, "stride: audio: %s\n",
-                 audio->audio->getErrorText().c_str());
+                 blocks->audio->getErrorText().c_str());
     return STRIDE_HOST_ERROR;
   }
-  audio->active.bufferSize = frames;
-  audio->active.rate = audio->audio->getStreamSampleRate();
-  if (audio->audio->startStream() != RTAUDIO_NO_ERROR) {
+  blocks->active.bufferSize = frames;
+  blocks->active.rate = blocks->audio->getStreamSampleRate();
+  if (blocks->audio->startStream() != RTAUDIO_NO_ERROR) {
     std::fprintf(stderr, "stride: audio: %s\n",
-                 audio->audio->getErrorText().c_str());
-    audio->audio->closeStream();
+                 blocks->audio->getErrorText().c_str());
+    blocks->audio->closeStream();
     return STRIDE_HOST_ERROR;
   }
   return STRIDE_HOST_OK;
 }
 
 int stop(void *instance) {
-  auto *audio = static_cast<AudioDomain *>(instance);
-  if (!audio->audio) {
+  auto *blocks = static_cast<AudioBlocks *>(instance);
+  if (!blocks->audio) {
     return STRIDE_HOST_OK;
   }
-  if (audio->audio->isStreamRunning()) {
-    audio->audio->stopStream(); // returns after the callback has finished
+  if (blocks->audio->isStreamRunning()) {
+    blocks->audio->stopStream(); // returns after the callback has finished
   }
-  if (audio->audio->isStreamOpen()) {
-    audio->audio->closeStream();
+  if (blocks->audio->isStreamOpen()) {
+    blocks->audio->closeStream();
   }
   return STRIDE_HOST_OK;
 }
@@ -150,12 +207,12 @@ double *settingField(Settings &s, const char *setting) {
 }
 
 int configure(void *instance, const char *setting, double value) {
-  auto *audio = static_cast<AudioDomain *>(instance);
-  double *field = settingField(audio->settings, setting);
+  auto *blocks = static_cast<AudioBlocks *>(instance);
+  double *field = settingField(blocks->settings, setting);
   if (!field) {
     return STRIDE_HOST_NO_SETTING;
   }
-  if (value < -1 || (field != &audio->settings.device && value < 0)) {
+  if (value < -1 || (field != &blocks->settings.device && value < 0)) {
     return STRIDE_HOST_OUT_OF_RANGE;
   }
   *field = value;
@@ -163,12 +220,26 @@ int configure(void *instance, const char *setting, double value) {
 }
 
 int status(void *instance, const char *setting, double *value) {
-  auto *audio = static_cast<AudioDomain *>(instance);
-  if (setting && std::strcmp(setting, "running") == 0) {
-    *value = audio->audio && audio->audio->isStreamRunning() ? 1.0 : 0.0;
+  auto *blocks = static_cast<AudioBlocks *>(instance);
+  if (!setting) {
+    return STRIDE_HOST_NO_SETTING;
+  }
+  const bool running = blocks->audio && blocks->audio->isStreamRunning();
+  if (std::strcmp(setting, "running") == 0) {
+    *value = running ? 1.0 : 0.0;
     return STRIDE_HOST_OK;
   }
-  double *field = settingField(audio->active, setting);
+  if (std::strcmp(setting, "_AudioBlockSize") == 0) {
+    *value = blocks->blockSize;
+    return STRIDE_HOST_OK;
+  }
+  // The domain's own rate: blocks per second
+  if (std::strcmp(setting, "rate") == 0) {
+    const double rate = running ? blocks->active.rate : blocks->settings.rate;
+    *value = rate / blocks->blockSize;
+    return STRIDE_HOST_OK;
+  }
+  double *field = settingField(blocks->active, setting);
   if (!field) {
     return STRIDE_HOST_NO_SETTING;
   }
@@ -178,28 +249,60 @@ int status(void *instance, const char *setting, double *value) {
 
 void destroy(void *instance) {
   stop(instance);
-  delete static_cast<AudioDomain *>(instance);
+  delete static_cast<AudioBlocks *>(instance);
 }
 
 const StrideDriver kDriver = {"rtaudio", create, start,   stop,
                               configure, status, destroy, nullptr};
 const bool kRegistered = (stride_host_register_driver(&kDriver), true);
 
+bool inFrame(int frame) {
+  return g_blocks && frame >= 0 &&
+         static_cast<unsigned>(frame) < g_blocks->blockSize;
+}
+
 } // namespace
 
-// Called by AudioIn and AudioOut (the framework's Audio.stride) from the
-// audio domain's process.
+// The audio domain's tickFunction: the next frame of the block
+extern "C" void __stride_audio_next_frame(void) {
+  if (g_blocks) {
+    ++g_blocks->frame;
+  }
+}
+
+// AudioIn and AudioOut (the framework's Audio.stride): the current frame
 extern "C" double __stride_audio_in(int32_t channel) {
-  if (!g_in || channel < 0 || static_cast<unsigned>(channel) >= g_inChannels) {
+  if (!g_blocks || !inFrame(g_blocks->frame) || channel < 0 ||
+      static_cast<unsigned>(channel) >= g_blocks->ins) {
     return 0.0;
   }
-  return g_in[channel];
+  return g_blocks->inBlock[g_blocks->frame * g_blocks->ins + channel];
 }
 
 extern "C" void __stride_audio_out(int32_t channel, double value) {
-  if (!g_out || channel < 0 ||
-      static_cast<unsigned>(channel) >= g_outChannels) {
+  if (!g_blocks || !inFrame(g_blocks->frame) || channel < 0 ||
+      static_cast<unsigned>(channel) >= g_blocks->outs) {
     return;
   }
-  g_out[channel] = static_cast<float>(value);
+  g_blocks->outBlock[g_blocks->frame * g_blocks->outs + channel] =
+      static_cast<float>(value);
+}
+
+// AudioBlockRead and AudioBlockWrite: any frame of the block
+extern "C" double __stride_audio_block_read(int32_t channel, int32_t frame) {
+  if (!inFrame(frame) || channel < 0 ||
+      static_cast<unsigned>(channel) >= g_blocks->ins) {
+    return 0.0;
+  }
+  return g_blocks->inBlock[frame * g_blocks->ins + channel];
+}
+
+extern "C" void __stride_audio_block_write(int32_t channel, int32_t frame,
+                                           double value) {
+  if (!inFrame(frame) || channel < 0 ||
+      static_cast<unsigned>(channel) >= g_blocks->outs) {
+    return;
+  }
+  g_blocks->outBlock[frame * g_blocks->outs + channel] =
+      static_cast<float>(value);
 }

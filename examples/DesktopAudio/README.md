@@ -14,9 +14,16 @@ It shows:
   (`PlatformAudioDomain`), so the project gets the RtAudio driver and RtAudio
   itself; the report runs in the loop domain (`PlatformLoopDomain`), so it gets
   the main loop.
-- **Domain control.** `DomainConfigure` sets the audio buffer size the domain
-  uses when it starts; `DomainStop` and `DomainStart` restart it;
-  `DomainStatus` reads whether it runs, its rate and its buffer size.
+- **Audio blocks.** The driver runs the audio block domain
+  (`PlatformAudioBlockDomain`) once per block of 64 frames, and it runs the
+  audio domain once per frame of the block. The example counts blocks: at
+  48000 Hz it reports 750 blocks a second.
+- **Domain control.** Audio is controlled through the block domain
+  (`DesktopAudioBlockDomain`), which the driver runs. `DomainConfigure` sets
+  the device buffer size used when audio starts; `DomainStop` and
+  `DomainStart` restart it, and the restart resets the block counter;
+  `DomainStatus` reads whether it runs, the sample rate
+  (`_AudioDeviceRate`), the block rate (`rate`) and the buffer size.
 
 The generated project (`DesktopAudio_desktop/`) builds with CMake alone. See
 `doc/desktop.md`.

@@ -40,9 +40,16 @@ block-sized data (a spectrum, a parameter set) cannot cross yet.
 
 ## Audio
 
-- **One sample per call.** The RtAudio driver calls the audio domain's
-  `process` once per frame. Block processing (one call per buffer, with
-  bundles of samples) would cut the per-sample call overhead.
+- **Block access is per sample.** The audio block domain reads and writes
+  its block one sample at a time (`AudioBlockRead`, `AudioBlockWrite`).
+  Bundles or buffers holding a whole channel of the block would make block
+  code (an FFT, a gain over the block) shorter and faster.
+- **The block size is fixed when built** (`_AudioBlockSize`): the compiled
+  loop runs that many frames. The block rate a block domain's own code
+  sees (a port's rate there) is the compiled one after a sample-rate change.
+- **One block of latency** from the FIFO that lets the device buffer be any
+  size. When the device buffer is a multiple of the block, blocks could run
+  in place without it.
 - **One audio device.** `_AudioDevice` is exclusive; a second device needs a
   second resource instance and a domain per device.
 - **No by-ear test of a sample-rate restart.** The mechanism is tested with

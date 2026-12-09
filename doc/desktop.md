@@ -25,7 +25,8 @@ putting streams in it, and only the domains a program uses are built:
 | `RootDomain` | once | the application | |
 | `DesktopLoopDomain` (`PlatformLoopDomain`) | as often as possible | `mainLoop`, on the main thread | `_MainThread` |
 | `DesktopTimerDomain` (`PlatformTimerDomain`) | 1000 Hz | `timerThread`, a thread of its own | `_TimerThread` |
-| `DesktopAudioDomain` (`PlatformAudioDomain`) | 48000 Hz | `rtaudio`, in the audio callback | `_AudioDevice` |
+| `DesktopAudioBlockDomain` (`PlatformAudioBlockDomain`) | 750 Hz (48000 / 64) | `rtaudio`, in the audio callback, once per block | `_AudioDevice` |
+| `DesktopAudioDomain` (`PlatformAudioDomain`) | 48000 Hz | the block domain, once per frame of the block | `_AudioFrame` |
 
 There is no separate desktop audio framework. A program that writes to
 `AudioOut` from the audio domain gets the RtAudio driver, and RtAudio itself
@@ -54,6 +55,24 @@ Conflicts are resource errors, checked when the program compiles:
   audio domain is an error ("'AudioOut' requires resource '_AudioDevice',
   which is not provided by domain 'DesktopTimerDomain'").
 
+### Audio blocks
+
+Audio runs in blocks of `_AudioBlockSize` frames (64, fixed when the program is
+built). The driver runs the audio block domain once per block; its process
+first runs the block's own streams, then the audio domain once per frame (a
+loop the compiler makes, because the audio domain's rate is 64 times the
+block domain's). The audio domain's `tickFunction`,
+`__stride_audio_next_frame`, moves to the next frame at the start of each
+tick.
+
+- Per frame, in `PlatformAudioDomain`: `AudioIn` and `AudioOut`.
+- Per block, in `PlatformAudioBlockDomain`: `[channel, frame] >> AudioBlockRead()`
+  and `[channel, frame, sample] >> AudioBlockWrite()`, for any frame of the
+  block. Block code runs before the frames, so `AudioOut` replaces what the
+  block wrote to the same frame.
+- The device's buffer (`_AudioBufferSize`) can be any size: frames go through
+  a FIFO of one block, so input is heard one block later.
+
 The loop, timer and audio domains are children of `RootDomain`, so each can
 read the others' signals. The timer and audio domains run on threads of their
 own (`ExecutionThread`); a signal one writes and another reads should be a
@@ -66,14 +85,15 @@ the program runs:
 
 ```stride
 switch Restart { default: off domain: PlatformLoopDomain }
-Restart >> DomainStop(domain: "DesktopAudioDomain");
-NewRate >> DomainConfigure(domain: "DesktopAudioDomain" setting: "_AudioDeviceRate");
-Restart >> DomainStart(domain: "DesktopAudioDomain");
-DomainStatus(domain: "DesktopAudioDomain" setting: "running") >> AudioRunning;
+Restart >> DomainStop(domain: "DesktopAudioBlockDomain");
+NewRate >> DomainConfigure(domain: "DesktopAudioBlockDomain" setting: "_AudioDeviceRate");
+Restart >> DomainStart(domain: "DesktopAudioBlockDomain");
+DomainStatus(domain: "DesktopAudioBlockDomain" setting: "running") >> AudioRunning;
 ```
 
 - What can change is data: a `resourceConfiguration` with `runtime: on`, of a
-  resource the domain holds. The audio domain has `_AudioDeviceRate`,
+  resource the domain holds. Audio is controlled through the block domain,
+  which the driver runs; it has `_AudioDeviceRate`,
   `_AudioBufferSize`, `_AudioDeviceIndex`, `_AudioNumInputChannels` and
   `_AudioNumOutputChannels`; a timer domain has `_TimerRate`.
 - The compiler checks the domain and setting names against the program.
@@ -84,7 +104,7 @@ DomainStatus(domain: "DesktopAudioDomain" setting: "running") >> AudioRunning;
 
 From C or C++, `runtime/stride_host.h` has the same operations:
 `stride_host_domain_stop`, `_start`, `_configure`, `_status` and
-`stride_host_domain_index("DesktopAudioDomain")`. An application that runs
+`stride_host_domain_index("DesktopAudioBlockDomain")`. An application that runs
 a domain itself (a library build, a plugin host with its own audio callback)
 registers its own handlers with `stride_host_set_domain_control`, and the
 program's `DomainStop` and friends then reach them.
@@ -122,7 +142,9 @@ The default rate is only the rate a domain starts with. After
 `DomainConfigure` and a restart it can run at another one, and a driver may
 settle on a nearby rate (an audio device). `stride_host_domain_rate(domain)`
 gives the rate it runs at now, and so does
-`DomainStatus(domain: "DesktopAudioDomain" setting: "rate")` in Stride. A runtime needs nothing else about the
+`DomainStatus(domain: "DesktopAudioBlockDomain" setting: "rate")` in Stride
+(for the block domain: blocks per second; its `_AudioDeviceRate` is the
+sample rate). A runtime needs nothing else about the
 program, so the same table serves the desktop runtime, an application that
 embeds the program, and ports to Zephyr, FreeRTOS or Pigweed: each provides
 drivers (threads, timers, audio) for the table's domains.

@@ -4,10 +4,19 @@
 #
 #   Oscillator(frequency: 440) * 0.2 >> [AudioOut(channel: 0), AudioOut(channel: 1)];
 #
-# The driver runs the audio domain once per frame; AudioIn reads the frame's
-# input channels and AudioOut writes its output channels. They run in the
-# domain of the stream that uses them, which must be the audio domain: they
-# need the audio device (_AudioDevice), and only the audio domain holds it.
+# Audio runs in blocks of _AudioBlockSize frames. The driver hands each block
+# to the audio block domain (PlatformAudioBlockDomain), whose process runs the
+# audio domain (PlatformAudioDomain) once per frame of the block:
+#
+# - In the audio domain, AudioIn reads the current frame's input channels and
+#   AudioOut writes its output channels.
+# - In the audio block domain, AudioBlockRead and AudioBlockWrite read and
+#   write any frame of the block, by index (0 to _AudioBlockSize - 1). Block
+#   code runs before the block's frames, so what AudioOut writes for a frame
+#   replaces what the block wrote there.
+#
+# They need the audio device (_AudioDevice), which only these two domains
+# hold, so they cannot be used from another domain.
 
 platformModule _AudioWrite {
     inputs: [Int, Real]
@@ -69,4 +78,22 @@ module AudioIn {
         Channel >> _AudioRead() >> Output;
     ]
     meta: "Reads a sample from an input channel of the audio device each frame"
+}
+
+platformModule AudioBlockRead {
+    inputs: [Int, Int]
+    outputs: [Real]
+    processing: "@__stride_audio_block_read"
+    resources: [_AudioDevice]
+    inherits: [_Signal]
+    meta: "[channel, frame] >> AudioBlockRead() >> Sample: an input sample of the current block, in the audio block domain"
+}
+
+platformModule AudioBlockWrite {
+    inputs: [Int, Int, Real]
+    outputs: []
+    processing: "@__stride_audio_block_write"
+    resources: [_AudioDevice]
+    inherits: [_Signal]
+    meta: "[channel, frame, sample] >> AudioBlockWrite(): an output sample of the current block, in the audio block domain"
 }

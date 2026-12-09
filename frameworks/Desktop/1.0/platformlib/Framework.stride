@@ -33,6 +33,10 @@ alias PlatformTimerRate {
     entity: 1000
 }
 
+alias PlatformAudioBlockDomain {
+    entity: DesktopAudioBlockDomain
+}
+
 alias PlatformAudioDomain {
     entity: DesktopAudioDomain
 }
