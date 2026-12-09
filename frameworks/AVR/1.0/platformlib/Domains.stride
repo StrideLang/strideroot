@@ -40,6 +40,20 @@ resource _AvrUsart0 {
 	meta: 'Shared USART0 serial peripheral and TX/RX ring buffers'
 }
 
+# Two ways of sending on the port that corrupt each other: text
+# (Print, PrintLn and the number printers) and raw bytes. A program
+# uses one or the other; receiving bytes goes with either.
+resource _AvrSerialText {
+	dependsOn: [_AvrUsart0]
+	excludes: [_AvrSerialBytes]
+	meta: 'Text sent on the serial port'
+}
+
+resource _AvrSerialBytes {
+	dependsOn: [_AvrUsart0]
+	meta: 'Raw bytes sent on the serial port'
+}
+
 resource _AvrGpio {
 	dependsOn: [_RootContext]
 	exclusive: off
@@ -68,7 +82,7 @@ domainResource _DomainFunction {
 # Runs once, before the first tick.
 _domainDefinition RootDomain {
 	framework: _AvrFramework
-	requiresResources: [_RootContext, _AvrProcessor, _AvrFlashMemory, _AvrSram, _AvrTimer0, _AvrUsart0, _AvrGpio, _AvrMathLib]
+	requiresResources: [_RootContext, _AvrProcessor, _AvrFlashMemory, _AvrSram, _AvrTimer0, _AvrUsart0, _AvrSerialText, _AvrSerialBytes, _AvrGpio, _AvrMathLib]
 	providesResources: [_DomainFunction]
 	rate: -1 # -1 is 'one-shot/final' domain
 	sleepModule: __AvrSleepMs
@@ -84,7 +98,7 @@ _domainDefinition RootDomain {
 _domainDefinition AvrTickDomain {
 	framework: _AvrFramework
 	parentDomain: RootDomain
-	requiresResources: [_RootContext, _AvrProcessor, _AvrFlashMemory, _AvrSram, _AvrTimer0, _AvrUsart0, _AvrGpio, _AvrMathLib]
+	requiresResources: [_RootContext, _AvrProcessor, _AvrFlashMemory, _AvrSram, _AvrTimer0, _AvrUsart0, _AvrSerialText, _AvrSerialBytes, _AvrGpio, _AvrMathLib]
 	providesResources: [_DomainFunction]
 	rate: 1000
 	# Runs from main(), between loop iterations: a long loop iteration
@@ -103,7 +117,7 @@ _domainDefinition AvrTickDomain {
 _domainDefinition AvrLoopDomain {
 	framework: _AvrFramework
 	parentDomain: RootDomain
-	requiresResources: [_RootContext, _AvrProcessor, _AvrFlashMemory, _AvrSram, _AvrTimer0, _AvrUsart0, _AvrGpio, _AvrMathLib]
+	requiresResources: [_RootContext, _AvrProcessor, _AvrFlashMemory, _AvrSram, _AvrTimer0, _AvrUsart0, _AvrSerialText, _AvrSerialBytes, _AvrGpio, _AvrMathLib]
 	providesResources: [_DomainFunction]
 	rate: 0
 	execution: ExecutionCooperative

@@ -34,6 +34,20 @@ resource _STM32Serial {
 	meta: 'Shared USART serial port'
 }
 
+# Two ways of sending on the port that corrupt each other: text
+# (Print, PrintLn and the number printers) and raw bytes. A program
+# uses one or the other; receiving bytes goes with either.
+resource _STM32SerialText {
+	dependsOn: [_STM32Serial]
+	excludes: [_STM32SerialBytes]
+	meta: 'Text sent on the serial port'
+}
+
+resource _STM32SerialBytes {
+	dependsOn: [_STM32Serial]
+	meta: 'Raw bytes sent on the serial port'
+}
+
 resource _STM32Gpio {
 	dependsOn: [_RootContext]
 	exclusive: off
@@ -54,7 +68,7 @@ domainResource _DomainFunction {
 # Runs once, before the first tick.
 _domainDefinition RootDomain {
 	framework: _STM32_Framework
-	requiresResources: [_RootContext, _STM32Processor, _STM32FlashMemory, _STM32Sram, _STM32Serial, _STM32Gpio, _STM32MathLib]
+	requiresResources: [_RootContext, _STM32Processor, _STM32FlashMemory, _STM32Sram, _STM32Serial, _STM32SerialText, _STM32SerialBytes, _STM32Gpio, _STM32MathLib]
 	providesResources: [_DomainFunction]
 	rate: -1
 	substitutions: [ ]
@@ -67,7 +81,7 @@ _domainDefinition RootDomain {
 _domainDefinition STM32TickDomain {
 	framework: _STM32_Framework
 	parentDomain: RootDomain
-	requiresResources: [_RootContext, _STM32Processor, _STM32FlashMemory, _STM32Sram, _STM32Timer, _STM32Serial, _STM32Gpio, _STM32MathLib]
+	requiresResources: [_RootContext, _STM32Processor, _STM32FlashMemory, _STM32Sram, _STM32Timer, _STM32Serial, _STM32SerialText, _STM32SerialBytes, _STM32Gpio, _STM32MathLib]
 	providesResources: [_DomainFunction]
 	rate: 1000
 	execution: ExecutionCooperative
@@ -83,7 +97,7 @@ _domainDefinition STM32TickDomain {
 _domainDefinition STM32LoopDomain {
 	framework: _STM32_Framework
 	parentDomain: RootDomain
-	requiresResources: [_RootContext, _STM32Processor, _STM32FlashMemory, _STM32Sram, _STM32Serial, _STM32Gpio, _STM32MathLib]
+	requiresResources: [_RootContext, _STM32Processor, _STM32FlashMemory, _STM32Sram, _STM32Serial, _STM32SerialText, _STM32SerialBytes, _STM32Gpio, _STM32MathLib]
 	providesResources: [_DomainFunction]
 	rate: 0
 	execution: ExecutionCooperative

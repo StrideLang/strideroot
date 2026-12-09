@@ -82,6 +82,13 @@ type _ResourceType {
 			default: off
 			required: off
 		},
+		typeProperty Excludes {
+			name: "excludes"
+			allowedTypes: constrainedList { allowed: [_ResourceType] }
+			default: []
+			required: off
+			meta: "Resources a program may not use together with this one, in any domain: two ways of using the same hardware that would corrupt each other, such as text and a byte protocol on one serial port. Either side may list the other."
+		},
 		typeProperty Configuration {
 			name: "configuration"
 			allowedTypes: constrainedList { allowed: [_ResourceConfigurationType, _StringLiteral] }

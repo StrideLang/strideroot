@@ -34,6 +34,20 @@ resource _PicoSerial {
 	meta: 'Shared USB CDC / UART stdio serial port'
 }
 
+# Two ways of sending on the port that corrupt each other: text
+# (Print, PrintLn and the number printers) and raw bytes. A program
+# uses one or the other; receiving bytes goes with either.
+resource _PicoSerialText {
+	dependsOn: [_PicoSerial]
+	excludes: [_PicoSerialBytes]
+	meta: 'Text sent on the serial port'
+}
+
+resource _PicoSerialBytes {
+	dependsOn: [_PicoSerial]
+	meta: 'Raw bytes sent on the serial port'
+}
+
 resource _PicoGpio {
 	dependsOn: [_RootContext]
 	exclusive: off
@@ -54,7 +68,7 @@ domainResource _DomainFunction {
 # Runs once, before the first tick.
 _domainDefinition RootDomain {
 	framework: _PicoFramework
-	requiresResources: [_RootContext, _PicoProcessor, _PicoFlashMemory, _PicoSram, _PicoSerial, _PicoGpio, _PicoMathLib]
+	requiresResources: [_RootContext, _PicoProcessor, _PicoFlashMemory, _PicoSram, _PicoSerial, _PicoSerialText, _PicoSerialBytes, _PicoGpio, _PicoMathLib]
 	providesResources: [_DomainFunction]
 	rate: -1
 	substitutions: [ ]
@@ -67,7 +81,7 @@ _domainDefinition RootDomain {
 _domainDefinition PicoTickDomain {
 	framework: _PicoFramework
 	parentDomain: RootDomain
-	requiresResources: [_RootContext, _PicoProcessor, _PicoFlashMemory, _PicoSram, _PicoTimer, _PicoSerial, _PicoGpio, _PicoMathLib]
+	requiresResources: [_RootContext, _PicoProcessor, _PicoFlashMemory, _PicoSram, _PicoTimer, _PicoSerial, _PicoSerialText, _PicoSerialBytes, _PicoGpio, _PicoMathLib]
 	providesResources: [_DomainFunction]
 	rate: 1000
 	execution: ExecutionCooperative
@@ -83,7 +97,7 @@ _domainDefinition PicoTickDomain {
 _domainDefinition PicoLoopDomain {
 	framework: _PicoFramework
 	parentDomain: RootDomain
-	requiresResources: [_RootContext, _PicoProcessor, _PicoFlashMemory, _PicoSram, _PicoSerial, _PicoGpio, _PicoMathLib]
+	requiresResources: [_RootContext, _PicoProcessor, _PicoFlashMemory, _PicoSram, _PicoSerial, _PicoSerialText, _PicoSerialBytes, _PicoGpio, _PicoMathLib]
 	providesResources: [_DomainFunction]
 	rate: 0
 	execution: ExecutionCooperative

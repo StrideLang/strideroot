@@ -3,7 +3,7 @@
 platformModule __STM32SerialWriteByte {
     inputs: [UInt8]
     outputs: []
-    resources: [_STM32Serial]
+    resources: [_STM32SerialBytes]
     processing: "@__stride_stm32_serial_write_byte"
     inherits: [_Signal]
 }
@@ -11,7 +11,7 @@ platformModule __STM32SerialWriteByte {
 platformModule __STM32SerialPrintInt {
     inputs: [Int]
     outputs: []
-    resources: [_STM32Serial]
+    resources: [_STM32SerialText]
     processing: "@__stride_stm32_serial_print_int"
     inherits: [_Signal]
 }
@@ -19,7 +19,7 @@ platformModule __STM32SerialPrintInt {
 platformModule __STM32SerialPrintReal {
     inputs: [Real]
     outputs: []
-    resources: [_STM32Serial]
+    resources: [_STM32SerialText]
     processing: "@__stride_stm32_serial_print_real"
     inherits: [_Signal]
 }
@@ -27,7 +27,7 @@ platformModule __STM32SerialPrintReal {
 platformModule __STM32SerialNewLine {
     inputs: []
     outputs: []
-    resources: [_STM32Serial]
+    resources: [_STM32SerialText]
     processing: "@__stride_stm32_serial_newline"
     inherits: [_Signal]
 }
