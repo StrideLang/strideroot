@@ -1,0 +1,66 @@
+#
+# ClockRigQuiet: the same STM32F746G-DISCO at 144 MHz, the fastest clock its
+# lowest power level allows.
+#
+#   Status -- on-board green user LED (LD1, PI1)
+#
+#   Hse 25 MHz --> PllSource --> MainPll: / 25 = 1 MHz, x 288 = 288 MHz VCO
+#                                  |-- PllP / 2 = 144 MHz --> Sysclk --> Hclk 144 MHz (core, AHB)
+#                                  |                                     |-- Pclk1 / 4 =  36 MHz (APB1)
+#                                  |                                     |     `-- Apb1Timers x 2 =  72 MHz
+#                                  |                                     `-- Pclk2 / 2 =  72 MHz (APB2)
+#                                  |                                           `-- Apb2Timers x 2 = 144 MHz
+#                                  `-- PllQ / 6 = 48 MHz (USB OTG, SDMMC, RNG)
+#
+# What changes from ClockRig, without a line here saying so:
+#
+#   - Power level: 144 MHz fits Scale3, so the regulator runs at its lowest
+#     voltage and over-drive stays off. The start-up has 4 fewer operations
+#     (stride build -v: "Clock start-up: 15 operations").
+#   - Flash: 4 wait states instead of 7.
+#   - PllQ still gives exactly 48 MHz: 288 / 6.
+#   - The program's PlatformClocks constants follow: PlatformClockFrequency
+#     is 144000000 and PlatformClocks::Apb1Timers 72000000, so timer
+#     reloads and baud dividers computed from them stay right.
+#
+# To run at a higher level anyway, name it: clockSetting Vos { level:
+# Scale1 } runs these clocks at Scale1. A level that can't run them is an
+# error saying which node it rules out.
+#
+# To build with this rig, change the two lines of ClockTour.stride that name
+# ClockRig:
+#   use STM32F7 version 1.0 on ClockRigQuiet
+#   import ClockRigQuiet as ClockRig
+#
+
+package ClockRigQuiet
+
+import Gpio
+import STM32F746GDiscovery
+
+hardwareBoard ClockRigQuiet {
+    overlays: STM32F746GDiscovery
+
+    clockTree: [
+        crystalInput Hse { accuracy: 50 }
+    ]
+
+    clockSettings: [
+        clockSetting PllSource { select: Hse },
+        # 1 MHz x 288 = 288 MHz, within the VCO's 100 to 432 MHz.
+        clockSetting MainPll { refDivider: 25 multiplier: 288 },
+        clockSetting PllP { divide: 2 },
+        clockSetting PllQ { divide: 6 },
+        clockSetting Sysclk { select: PllP },
+        clockSetting Hclk { divide: 1 },
+        # APB1 / 2 would be 72 MHz, above its 54 MHz.
+        clockSetting Pclk1 { divide: 4 },
+        clockSetting Pclk2 { divide: 2 }
+    ]
+}
+
+gpioPin Status {
+    pin: STM32F746GDiscovery::LED
+    mode: Gpio::PinOutput
+    initial: off
+}

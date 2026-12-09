@@ -1,0 +1,52 @@
+#
+# ClockTour: an STM32F746G-DISCO whose clocks come from its hardware file.
+#
+# The program blinks the LED and prints the clocks it runs on once a
+# second. It names no register, no PLL factor and no frequency: ClockRig
+# gives the clock settings, and stride build checks them against the
+# device's clock tree, picks the power level and the flash wait states,
+# and compiles the start-up into __stride_clocks_start(), which runs first
+# thing in main().
+#
+#   stride build ClockTour.stride       # .bin / .hex / .elf
+#   stride build -v ClockTour.stride    # also prints the clocks and the start-up's size
+#   stride flash ClockTour.stride       # via the board's ST-LINK (OpenOCD)
+#
+# The output is on the ST-LINK's USB serial port at 115200 baud.
+#
+
+use STM32F7 version 1.0 on ClockRig
+
+import DigitalIO
+import Strings
+import ClockRig
+
+switch Blink { default: off domain: PlatformLoopDomain }
+string Clocks { maxSize: 64 domain: PlatformLoopDomain }
+string Buses { maxSize: 64 domain: PlatformLoopDomain }
+string Timers { maxSize: 64 domain: PlatformLoopDomain }
+
+Blink >> Not() >> Blink;
+Blink >> DigitalIO::Led(pin: ClockRig::Status);
+
+# Every node of the clock tree is a constant in Hz, PlatformClocks::<Node>,
+# computed at compile time from the same settings the start-up writes. So
+# these numbers are what the chip runs at, not what someone typed.
+# PlatformClockFrequency is the core clock (Hclk here).
+[ "core {} Hz, 48 MHz domain {} Hz", PlatformClockFrequency, PlatformClocks::PllQ ]
+    >> Format() >> Clocks;
+[ "APB1 {} Hz, APB2 {} Hz", PlatformClocks::Pclk1, PlatformClocks::Pclk2 ]
+    >> Format() >> Buses;
+
+# A timer counts the clock its peripheral names: TIM2 is on APB1, and its
+# clock is twice APB1 because APB1 is divided. A reload value for a 1 kHz
+# tick follows from it, and stays right when the rig changes the clocks.
+[ "TIM2 counts {} Hz: reload {} for 1 kHz", PlatformClocks::Apb1Timers,
+  PlatformClocks::Apb1Timers / 1000 - 1 ]
+    >> Format() >> Timers;
+
+Clocks >> PrintLn();
+Buses >> PrintLn();
+Timers >> PrintLn();
+
+1 >> Sleep(domain: PlatformLoopDomain);

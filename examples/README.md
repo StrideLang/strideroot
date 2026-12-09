@@ -27,6 +27,7 @@ examples test builds the program once for each.
 |---|---|---|
 | AVR, Pico & STM32 (Arduino Uno, Mega 2560, Pico, Pico 2, STM32F4/F7/G0, Saturn M7) | [PortableBlink](PortableBlink) | Pins through hardware files (`gpioPin`) and `DigitalIO`, one program across 8 boards via `feature Board`, `Format`/`PrintLn` serial output, standard loop and timer domains, cooperative `Sleep`, open drain and active-low pins, with wiring diagrams |
 | STM32 (STM32F4DISCOVERY, STM32F746G-DISCO) | [PortableI2c](PortableI2c) | Generalized `buses:` (`i2cPort`) and `busDevices:` (`i2cDevice`) across `stm32.i2c.v1` and `stm32.i2c.v2`, integrated vs. external peripherals, lazy bus activation, compile-time `ClockTree` I2C timing, 9-clock bus recovery, and internal `Status` error reporting with an MPU-6050 (GY-521) IMU |
+| STM32 (STM32F746G-DISCO) | [ClockTour](ClockTour) | A clock tree set from the hardware file: the PLL from the crystal at 216 MHz or 144 MHz, the power level (over-drive or Scale3) and flash wait states worked out by the build, the compiled clock start-up, `PlatformClocks::<Node>` constants, and the errors a broken limit gives |
 
 ## Systems
 

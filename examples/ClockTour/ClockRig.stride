@@ -1,0 +1,89 @@
+#
+# ClockRig: an STM32F746G-DISCO run flat out from its crystal.
+#
+#   Status -- on-board green user LED (LD1, PI1)
+#
+# The clocks this file asks for, from the 25 MHz crystal (X2) to the core:
+#
+#   Hse 25 MHz --> PllSource --> MainPll: / 25 = 1 MHz, x 432 = 432 MHz VCO
+#                                  |-- PllP / 2 = 216 MHz --> Sysclk --> Hclk 216 MHz (core, AHB)
+#                                  |                                     |-- Pclk1 / 4 =  54 MHz (APB1)
+#                                  |                                     |     `-- Apb1Timers x 2 = 108 MHz
+#                                  |                                     `-- Pclk2 / 2 = 108 MHz (APB2)
+#                                  |                                           `-- Apb2Timers x 2 = 216 MHz
+#                                  `-- PllQ / 9 = 48 MHz (USB OTG, SDMMC, RNG)
+#
+# Nothing here says how to start these clocks, which power level they need,
+# or how many flash wait states the core needs at 216 MHz. stride build
+# works them out from the device's clock tree (hardware/stm32f7/devices/
+# STM32F7xx.stride) and compiles the start-up into the program:
+#
+#   - Power level: the core regulator runs Hclk up to 144 MHz at Scale3,
+#     168 at Scale2, 180 at Scale1, and 216 only with over-drive, which needs
+#     VDD of 2.1 V or more. 216 MHz picks OverDrive, the lowest level that
+#     allows it, and checks the board's 3.3 V against its 2.1 V.
+#   - Flash: 7 wait states for 216 MHz at 2.7 to 3.6 V (RM0385 table 5).
+#   - Order: PWR's clock on, the voltage scale, the crystal started, the PLL
+#     configured while it is off, over-drive once the PLL locks, the wait
+#     states, the bus dividers, and the switch to the PLL last.
+#
+# stride build -v prints "Clock start-up: 19 operations". A setting the
+# hardware can't run stops the build with the node and the limit:
+#
+#   MainPll { multiplier: 440 }  "MainPll's multiplier is 440, outside 50 to 432"
+#   Pclk1 { divide: 2 }          "Pclk1 is 108 MHz, above its max of 54 MHz"
+#   Vos { level: Scale2 }        "clockSetting Vos { level: Scale2 } can't run
+#                                 these clocks (Scale2: Hclk is 216 MHz, above
+#                                 its max of 168 MHz at Scale2)"
+#
+
+package ClockRig
+
+import Gpio
+import STM32F746GDiscovery
+
+hardwareBoard ClockRig {
+    overlays: STM32F746GDiscovery
+
+    # The board's crystal. STM32F746GDiscovery already gives its frequency
+    # (25 MHz); a rig can add to a node of the tree by naming it. Here it
+    # adds how far the crystal may be off, in ppm, which the clocks run from
+    # it inherit. A peripheral that needs an exact clock (USB: 48 MHz within
+    # 0.25%) is checked against it; no STM32F7 peripheral states that need
+    # yet. 50 ppm is typical for such a crystal: check the part's datasheet.
+    clockTree: [
+        crystalInput Hse { accuracy: 50 }
+    ]
+
+    # Each setting names a node of the tree and the choice or factor it
+    # takes. Settings the rig leaves out keep the device's defaults
+    # (STM32F7xx: PllP / 2, Hclk / 1).
+    clockSettings: [
+        # Run the PLL from the crystal instead of the 16 MHz internal
+        # oscillator, which can be 8% off: too loose for USB.
+        clockSetting PllSource { select: Hse },
+
+        # The VCO input must be 0.95 to 2.1 MHz, and the VCO 100 to 432 MHz:
+        # 25 MHz / 25 = 1 MHz, x 432 = 432 MHz.
+        clockSetting MainPll { refDivider: 25 multiplier: 432 },
+
+        # PllP drives the system clock; PllQ the 48 MHz domain.
+        clockSetting PllP { divide: 2 },
+        clockSetting PllQ { divide: 9 },
+
+        # Switch the system clock to the PLL.
+        clockSetting Sysclk { select: PllP },
+
+        # The buses: APB1 at most 54 MHz, APB2 at most 108 MHz. A divided
+        # APB doubles its timers' clock, so TIM2 counts at 108 MHz.
+        clockSetting Hclk { divide: 1 },
+        clockSetting Pclk1 { divide: 4 },
+        clockSetting Pclk2 { divide: 2 }
+    ]
+}
+
+gpioPin Status {
+    pin: STM32F746GDiscovery::LED
+    mode: Gpio::PinOutput
+    initial: off
+}
