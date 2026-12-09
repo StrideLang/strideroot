@@ -14,6 +14,7 @@ core CortexM33 {
     # Pico SDK, which builds RP2350 code softfp unless PICO_HARD_FLOAT_ABI is set.
     triple: "thumbv8m.main-none-eabi"
     pointerBits: 32
+    registerBits: 32
     types: {
         int: "Int32"
         real: "Float32"

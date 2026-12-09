@@ -12,6 +12,7 @@ import Codegen
 core CortexM0Plus {
     triple: "thumbv6m-none-eabi"
     pointerBits: 32
+    registerBits: 32
     types: {
         int: "Int32"
         real: "Float32"

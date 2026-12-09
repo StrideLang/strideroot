@@ -437,6 +437,13 @@ type _CoreType {
 			required: on
 			meta: "Width of a data pointer in bits"
 		},
+		typeProperty RegisterBits {
+			name: "registerBits"
+			allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] }
+			default: none
+			required: off
+			meta: "Width of a peripheral register access in bits: 32 on Cortex-M, 8 on AVR. The clock start-up the compiler emits reads and writes registers at this width."
+		},
 		typeProperty Types {
 			name: "types"
 			allowedTypes: _Any

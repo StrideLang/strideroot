@@ -7,9 +7,9 @@
  *
  * Nothing here names a chip or board. stride build writes stride_board.h from
  * the board's Stride data (clock tree, console, peripherals, ports) and
- * compiles this file with -include stride_board.h. The clocks start with the
- * register writes and waits the header lists (STRIDE_CLOCK_STEPS, from the
- * device's clockSequence), so this file knows no clock controller. The code
+ * compiles this file with -include stride_board.h. The clocks start in
+ * __stride_clocks_start(), which the compiler emits into the program from the
+ * device's clockSequence, so this file knows no clock controller. The code
  * knows the register designs it drives:
  *   - USART "stm32.usart.v1" (F1/F2/F4: SR/DR) and "stm32.usart.v2"/"v3"
  *     (F0/F3/F7/G0/L4/H7: ISR/RDR/TDR), picked by STRIDE_CONSOLE_USART_V1
@@ -44,15 +44,12 @@
 
 /* ---- Clocks -------------------------------------------------------------- */
 
-/* Each step of STRIDE_CLOCK_STEPS is a read-modify-write or a wait, in the
- * order the device's clockSequence gives: sources and PLLs started, flash
- * wait states and the regulator set before the clock goes up, the switch
- * last. stride build has checked every setting against the device's clock
- * tree. */
-#define STRIDE_CLOCK_MODIFY(address, clear, set) REG(address) = (REG(address) & ~(uint32_t)(clear)) | (uint32_t)(set);
-#define STRIDE_CLOCK_WAIT(address, mask, value) while ((REG(address) & (uint32_t)(mask)) != (uint32_t)(value)) {}
-
-static void clock_init(void) { STRIDE_CLOCK_STEPS }
+/* The compiler emits the clock start-up into the program, from the device's
+ * clockSequence: sources and PLLs started, the regulator's level and the
+ * flash wait states set before the clock goes up, the switch last. stride
+ * build has checked every setting against the device's clock tree. Weak: a
+ * device without a sequence runs on its reset clock. */
+void __stride_clocks_start(void) __attribute__((weak));
 
 /* ---- Program entry points (weak: a domain may be unused) --------------- */
 
@@ -243,7 +240,9 @@ float __stride_Greater_d_dd(float a, float b) { return a > b ? 1.0f : 0.0f; }
 void __stride_stm32_i2c_init(void) __attribute__((weak));
 
 int main(void) {
-  clock_init();
+  if (__stride_clocks_start) {
+    __stride_clocks_start();
+  }
   serial_init();
   systick_init_1khz();
   if (__stride_stm32_i2c_init) {

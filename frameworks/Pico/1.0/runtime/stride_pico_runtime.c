@@ -146,7 +146,16 @@ float __stride_Greater_d_dd(float a, float b) { return a > b ? 1.0f : 0.0f; }
 
 /* ---- main --------------------------------------------------------------- */
 
+/* pico-sdk starts the clocks before main(), from the definitions the
+ * device's sdkDefine steps give it. A sequence may add register writes the
+ * SDK doesn't make; the compiler emits them as __stride_clocks_start(). Weak,
+ * so a program without one links. */
+void __stride_clocks_start(void) __attribute__((weak));
+
 int main(void) {
+  if (__stride_clocks_start) {
+    __stride_clocks_start();
+  }
   stdio_init_all();
 
   if (RootDomain_load) {

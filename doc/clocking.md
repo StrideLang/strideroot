@@ -173,25 +173,44 @@ the sequence into operations:
   within a step merge into one.
 - `Wait(address, mask, value)`: polls until the register reads that value.
 
-`stride build` (`stridelang/src/stm32_board.cpp`) writes them into
-`stride_board.h`, together with `STRIDE_CORE_CLOCK_HZ` and a comment listing
-every node's frequency:
+`stride build` compiles them into the program
+(`stridelang/src/board_builder.cpp`, `stridejit/src/clockstart.cpp`). It
+emits a function, `void __stride_clocks_start(void)`, into the program's
+object:
+
+- for each `Modify`, a volatile load, an `and`, an `or` and a volatile
+  store;
+- for each `Wait`, a loop that polls with a volatile load.
+
+The register width is the core's `registerBits`: 32 on Cortex-M, 8 on AVR.
+An operation wider than that is an error, and so is an address outside the
+pointer width.
+
+Each embedded runtime declares the function weak and calls it first thing in
+`main()`:
 
 ```c
-#define STRIDE_CLOCK_STEPS \
-  STRIDE_CLOCK_MODIFY(0x40022000UL, 0x00000307UL, 0x00000302UL) /* flash: 2 wait states for 64 MHz */ \
-  STRIDE_CLOCK_WAIT(0x40022000UL, 0x00000007UL, 0x00000002UL) /* flash: wait until they apply */ \
+void __stride_clocks_start(void) __attribute__((weak));
+
+int main(void) {
+  if (__stride_clocks_start) {
+    __stride_clocks_start();
+  }
   ...
-  STRIDE_CLOCK_WAIT(0x40021008UL, 0x00000038UL, 0x00000010UL) /* Sysclk: wait until it runs from PllR */
 ```
 
-The STM32 runtime's `clock_init()` is that list and nothing else, so the
-runtime knows no clock controller. The `clockController`, `flashInterface`
+So a device whose sequence writes no register (AVR, RP2) still links. No
+runtime knows a clock controller. The `clockController`, `flashInterface`
 and `power` peripherals stay in the device as a description of the blocks.
+`stride_board.h` keeps only `STRIDE_CORE_CLOCK_HZ` and a comment listing
+every node's frequency. `stride build -v` prints how many operations the
+start-up has.
 
-The operations match what the hand-written `clock_init()` did before,
-write for write (`ClockTree.Stm32SequencesMatchTheOldRuntime`). They have
-not been run on hardware since this change.
+For STM32F4DISCOVERY the function is the 13 operations in order.
+`ClockStart.Stm32F4DiscoveryRunsItsSequenceInOrder` reads them back from
+the IR. They match what the hand-written `clock_init()` did before, write
+for write (`ClockTree.Stm32SequencesMatchTheOldRuntime`). They have not
+been run on hardware since this change.
 
 ### When an SDK starts the clocks
 
@@ -206,8 +225,8 @@ gives a 1596 MHz VCO and a 133 MHz clk_sys.
 
 The SDK's names live in the device file, not in C++, so another SDK-started
 design (ESP-IDF, nRF Connect) needs only its own `sdkDefine` steps. A
-sequence for such a framework may not write registers, because its runtime
-has no code to run them.
+register write in such a sequence runs at the start of `main()`, after the
+SDK has started the clocks.
 
 The SDK runs clk_sys from PLL_SYS undivided, so the RP2 trees allow ClkSys
 only `divide: 1`.
@@ -591,10 +610,9 @@ In brief; `clocking-plan.md` plans each stage in detail.
 
   | Backend | Emits |
   |---|---|
-  | C runtime (STM32, done) | `STRIDE_CLOCK_STEPS` in `stride_board.h`, run by `clock_init()` |
-  | LLVM / JIT (`Codegen::Llvm`) | The operations as volatile stores and polling loops, like the GPIO setup's `llvm::gpio modify` plus a wait. They must run before the console and the tick start, so not in `RootDomain_load`, which runs after them. |
-  | C++ generator (`Codegen::Cpp`) | `stride_clock_init()` and `constexpr` frequencies |
-  | Hosted targets | Nothing to program |
+  | Board builds (done) | `__stride_clocks_start()` in the program object, called first by each runtime's `main()` |
+  | C++ generator (`Codegen::Cpp`) | The same operations as a C function, and `constexpr` frequencies, once the generator builds for boards |
+  | JIT and hosted targets | Nothing to program |
 
 - **AVR at run time.**
   - Writing CLKPR from the tree needs a timed-write step: CLKPCE, then the
@@ -633,13 +651,13 @@ board, and its register writes to equal the old `clock_init()`'s.
 6. **(done)** Power levels: `regulator` nodes, ratings and wait-state tables
    per level, `setPowerLevel` and `finishPowerLevel`
    (`clocking-plan.md` stage 3).
+7. **(done)** The compiler emits the start-up, `__stride_clocks_start()`,
+   and no runtime has clock code (`clocking-plan.md` stage 4).
 
 The rest is planned in `clocking-plan.md`:
 
 - hardware checks;
 - board facts beyond the supply;
-- consumers;
-- the compiler emitting the start-up;
 - more step kinds;
 - the solver;
 - more designs;

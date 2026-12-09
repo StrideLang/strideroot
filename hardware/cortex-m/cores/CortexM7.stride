@@ -15,6 +15,7 @@ core CortexM7 {
     # be built with -mfloat-abi=hard; the linker rejects a mix.
     triple: "thumbv7em-none-eabihf"
     pointerBits: 32
+    registerBits: 32
     types: {
         int: "Int32"
         real: "Float32"

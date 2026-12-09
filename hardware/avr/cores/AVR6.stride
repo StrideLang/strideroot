@@ -13,6 +13,7 @@ import Codegen
 core AVR6 {
     triple: "avr"
     pointerBits: 16
+    registerBits: 8
     types: {
         int: "Int16"
         real: "Float32"

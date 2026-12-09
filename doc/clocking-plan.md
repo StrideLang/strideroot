@@ -39,7 +39,9 @@ Done:
 - crystal ranges on every device, and speed grades checked against the
   datasheets. This corrected the ATmega2560 to 4.5 to 5.5 V only;
 - power levels: STM32 voltage scaling and over-drive, the RP2 core
-  regulator (stage 3).
+  regulator (stage 3);
+- the compiler emits the start-up, and no runtime has clock code
+  (stage 4).
 
 Checked on hardware (2026-12-02), with the clocks as shipped:
 STM32F4DISCOVERY, STM32F746G-DISCO, NUCLEO-G0B1RE, Raspberry Pi Pico 2 and
@@ -321,6 +323,45 @@ node whose rating depends on the level.
 **Goal.** No runtime has clock code. The compiler puts the start-up into
 the program for every framework, and the JIT and the C++ generator get it
 too.
+
+**Done** (December 2026):
+
+- `strd::emitClockStart` (`stridejit/src/clockstart.cpp`) emits
+  `__stride_clocks_start()` from the plan, as volatile read-modify-writes
+  and polling loops. It is a free function on an `llvm::Module`, so it is
+  tested on a bare module. `StrideEnvironment::emitClockStart` puts it in
+  the program's module.
+- `stride build` emits it for every board whose sequence has operations,
+  just before the program object is written (`board_builder.cpp`). The
+  register width comes from a new core property, `registerBits` (32 on the
+  Cortex-M cores, 8 on AVR). A board with operations and no `registerBits`
+  is an error.
+- The STM32, AVR and Pico runtimes declare it weak and call it first in
+  `main()`. The STM32 runtime's `clock_init()`, `STRIDE_CLOCK_MODIFY` and
+  `STRIDE_CLOCK_WAIT` are gone. `stride_board.h` has no
+  `STRIDE_CLOCK_STEPS`.
+- **Tests:**
+  - `ClockStart.*`: the STM32F4DISCOVERY function read back from its IR is
+    the plan's 13 operations in order. Also 8-bit registers, an empty
+    sequence, and the refusals (too wide, address out of range, a second
+    definition);
+  - the STM32 header test checks the header has no clock steps;
+  - PortableBlink builds for F4Disco (13 operations), F746Disco (17),
+    NucleoG0B1 and SaturnM7 (17). Each ELF defines
+    `__stride_clocks_start`, and the F4's disassembly is the 13 operations
+    in order. Uno, Pico and Pico 2 still link without it.
+
+**Left:**
+
+- **Hardware:** stage 0 again on one board per family (F4, F7, G0). The
+  start-up now runs from the program, not the runtime.
+- **The C++ generator:** no hardware builds through `Codegen::Cpp` yet, so
+  it has no start-up to write. When it does, it writes the same operations
+  as a C function with the same name.
+- `llvm::gpio wait` was not needed: the emitter builds the loops itself,
+  not through Stride code.
+
+The plan as it was written:
 
 **Compiler.**
 
