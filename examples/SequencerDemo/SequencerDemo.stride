@@ -5,39 +5,39 @@
 # portable execution on both Desktop and hardware boards.
 #
 #   stride run SequencerDemo.stride                       # Desktop
-#   stride run SequencerDemo.stride -D Target::Uno        # Arduino Uno (flash + COM monitor)
-#   stride run SequencerDemo.stride -D Target::Mega       # Arduino Mega 2560
-#   stride run SequencerDemo.stride -D Target::Pico       # Raspberry Pi Pico
-#   stride run SequencerDemo.stride -D Target::Pico2      # Raspberry Pi Pico 2
-#   stride run SequencerDemo.stride -D Target::F4Disco    # STM32F4DISCOVERY
-#   stride run SequencerDemo.stride -D Target::F746Disco  # STM32F746G-DISCO
-#   stride run SequencerDemo.stride -D Target::NucleoG0B1 # NUCLEO-G0B1RE
-#   stride build SequencerDemo.stride -D Target::Uno      # Build firmware only
+#   stride run SequencerDemo.stride -D Board::Uno        # Arduino Uno (flash + COM monitor)
+#   stride run SequencerDemo.stride -D Board::Mega       # Arduino Mega 2560
+#   stride run SequencerDemo.stride -D Board::Pico       # Raspberry Pi Pico
+#   stride run SequencerDemo.stride -D Board::Pico2      # Raspberry Pi Pico 2
+#   stride run SequencerDemo.stride -D Board::F4Disco    # STM32F4DISCOVERY
+#   stride run SequencerDemo.stride -D Board::F746Disco  # STM32F746G-DISCO
+#   stride run SequencerDemo.stride -D Board::NucleoG0B1 # NUCLEO-G0B1RE
+#   stride build SequencerDemo.stride -D Board::Uno      # Build firmware only
 #
 
-feature Target {
+feature Board {
     variants: [Desktop, Uno, Mega, Pico, Pico2, F4Disco, F746Disco, NucleoG0B1]
     default: Desktop
 }
 
-@with(Target::Desktop)    use Desktop version 1.0
-@with(Target::Uno)        use AVR version 1.0 on SeqRig
-@with(Target::Mega)       use AVR version 1.0 on SeqRigMega
-@with(Target::Pico)       use Pico version 1.0 on SeqRigPico
-@with(Target::Pico2)      use Pico version 1.0 on SeqRigPico2
-@with(Target::F4Disco)    use STM32F4 version 1.0 on SeqRigSTM32F4Discovery
-@with(Target::F746Disco)  use STM32F7 version 1.0 on SeqRigSTM32F746GDiscovery
-@with(Target::NucleoG0B1) use STM32G0 version 1.0 on SeqRigNucleoG0B1RE
+@with(Board::Desktop)    use Desktop version 1.0
+@with(Board::Uno)        use AVR version 1.0 on SeqRig
+@with(Board::Mega)       use AVR version 1.0 on SeqRigMega
+@with(Board::Pico)       use Pico version 1.0 on SeqRigPico
+@with(Board::Pico2)      use Pico version 1.0 on SeqRigPico2
+@with(Board::F4Disco)    use STM32F4 version 1.0 on SeqRigSTM32F4Discovery
+@with(Board::F746Disco)  use STM32F7 version 1.0 on SeqRigSTM32F746GDiscovery
+@with(Board::NucleoG0B1) use STM32G0 version 1.0 on SeqRigNucleoG0B1RE
 
 import Strings
-@with(!Target::Desktop) import DigitalIO
-@with(Target::Uno)        import SeqRig
-@with(Target::Mega)       import SeqRigMega as SeqRig
-@with(Target::Pico)       import SeqRigPico as SeqRig
-@with(Target::Pico2)      import SeqRigPico2 as SeqRig
-@with(Target::F4Disco)    import SeqRigSTM32F4Discovery as SeqRig
-@with(Target::F746Disco)  import SeqRigSTM32F746GDiscovery as SeqRig
-@with(Target::NucleoG0B1) import SeqRigNucleoG0B1RE as SeqRig
+@with(!Board::Desktop) import DigitalIO
+@with(Board::Uno)        import SeqRig
+@with(Board::Mega)       import SeqRigMega as SeqRig
+@with(Board::Pico)       import SeqRigPico as SeqRig
+@with(Board::Pico2)      import SeqRigPico2 as SeqRig
+@with(Board::F4Disco)    import SeqRigSTM32F4Discovery as SeqRig
+@with(Board::F746Disco)  import SeqRigSTM32F746GDiscovery as SeqRig
+@with(Board::NucleoG0B1) import SeqRigNucleoG0B1RE as SeqRig
 
 signal LastNote { domain: PlatformTimerDomain type: Int default: 0 }
 signal LastVelocity { domain: PlatformTimerDomain type: Real default: 0.0 }
@@ -45,7 +45,7 @@ signal NoteSum { domain: PlatformTimerDomain type: Real default: 0.0 }
 signal BurstCountOut { domain: PlatformTimerDomain type: Int default: 0 }
 string Line { domain: PlatformTimerDomain maxSize: 64 }
 
-@with(!Target::Desktop)
+@with(!Board::Desktop)
 switch LedState { domain: PlatformTimerDomain default: off }
 
 # Delta times in seconds: notes 1 and 2 fire together as a chord (delta = 0.0)
@@ -81,8 +81,8 @@ sequencer MidiSeq {
         MidiSeq.params >> CombineNote() >> NoteSum;
         [ "event {} -> note={} vel={} burst={}", MidiSeq.index, MidiSeq.params[0], MidiSeq.params[1], MidiSeq.burstCount ] >> Format() >> Line;
         Line >> PrintLn();
-        @with(!Target::Desktop) LedState >> Not() >> LedState;
-        @with(!Target::Desktop) LedState >> DigitalIO::Led(pin: SeqRig::Status);
+        @with(!Board::Desktop) LedState >> Not() >> LedState;
+        @with(!Board::Desktop) LedState >> DigitalIO::Led(pin: SeqRig::Status);
     ]
 }
 

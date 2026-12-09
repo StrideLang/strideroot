@@ -15,10 +15,10 @@ Demonstrates the Stride `sequencer` entity type on both **Desktop (JIT)** and **
 stride run SequencerDemo.stride
 
 # Hardware (builds, flashes, and opens the COM port monitor)
-stride run SequencerDemo.stride -D Target::Uno
-stride run SequencerDemo.stride -D Target::Pico
-stride run SequencerDemo.stride -D Target::F4Disco
+stride run SequencerDemo.stride -D Board::Uno
+stride run SequencerDemo.stride -D Board::Pico
+stride run SequencerDemo.stride -D Board::F4Disco
 
 # Hardware without opening COM port monitor
-stride run --no-monitor SequencerDemo.stride -D Target::Uno
+stride run --no-monitor SequencerDemo.stride -D Board::Uno
 ```
