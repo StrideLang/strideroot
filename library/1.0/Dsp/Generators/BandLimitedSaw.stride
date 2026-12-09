@@ -48,8 +48,7 @@ module BandLimitedSaw {
         },
         signal SafeFrequency {
             type: OutputPort.type
-            rate: OutputPort.rate
-            domain: OutputPort.domain
+            domain: FrequencyPort.domain
         },
         signal Scale {
             type: OutputPort.type

@@ -2,10 +2,10 @@
 # Unit tests for strideroot/library/1.0/Dsp/Generators
 #
 # Generators derive their phase increment from the rate of the output, so they
-# run in a domain with a known rate. Only the Oscillator is covered here: the
-# envelope, sequencer and impulse generators depend on reaction/trigger timing
-# and are better tested once that timing is specified in the language
-# documentation.
+# run in a domain with a known rate. The oscillators and the band-limited saw
+# are covered here: the envelope, sequencer and impulse generators depend on
+# reaction/trigger timing and are better tested once that timing is specified
+# in the language documentation.
 
 import Dsp::Generators as Generators
 import Testing as Testing
@@ -59,5 +59,34 @@ functionTest TableOscillatorOneCycleTest {
     ]
     validate: [
         [ TableOscOut, [ 0.0, 0.707107, 1.0, 0.707107, 0.0, -0.707107, -1.0, -0.707107 ] ] >> Testing::ExpectNear(epsilon: 0.005);
+    ]
+}
+
+_domainDefinition SawDom {
+    framework: _DesktopFramework
+    rate: 8
+    substitutions: []
+    domainIncludes: []
+    inputs: [
+        signal SawTick { domain: SawDom type: Real }
+    ]
+    outputs: [
+        signal SawOut { domain: SawDom type: Real }
+    ]
+    domainFunctionCode: ''
+}
+Generators::BandLimitedSaw(frequency: 1.0) >> SawOut;
+
+# The phase advances 1/8 per tick and wraps at 1. The output is
+# (square - previous square) * rate / (4 * frequency), the square being that
+# of the naive saw 2 * phase - 1: the first value has no previous square (0),
+# and tick 8 is the first after the wrap (1.125 without it).
+functionTest BandLimitedSawTest {
+    target: SawDom
+    prepare: [
+        [ 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 ] >> SawTick;
+    ]
+    validate: [
+        [ SawOut, [ 1.125, -0.625, -0.375, -0.125, 0.125, 0.375, 0.625, 0.875, -0.875, -0.625 ] ] >> Testing::ExpectNear(epsilon: 0.0001);
     ]
 }
