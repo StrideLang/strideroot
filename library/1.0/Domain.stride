@@ -315,7 +315,7 @@ module Exit {
     streams: [
         Input >> reaction { streams: [ 1 >> __ExitDomain(); ]}; #TODO set return value dynamically
     ]
-	meta: 'When input is true, the current domain terminates without executing any further.'
+	meta: 'Not available yet: no framework provides __ExitDomain. When input is true, the current domain terminates without executing any further.'
 }
 
 module Sleep {

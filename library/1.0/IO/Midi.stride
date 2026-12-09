@@ -1,6 +1,9 @@
 #
 # Stride Standard IO Package - MIDI Submodule
 #
+# Not available yet: no framework provides the platform modules this
+# package calls, so using one of its modules fails to compile with
+# "no declaration for ...".
 
 package IO::Midi
 
@@ -36,7 +39,7 @@ module NoteIn {
 	streams: [
 		Channel >> __MidiNoteIn() >> [Frequency, Velocity, Gate];
 	]
-	meta: "Receives MIDI note on/off events."
+	meta: "Not available yet: no framework provides __MidiNoteIn. Receives MIDI note on/off events."
 }
 
 module NoteOut {
@@ -71,7 +74,7 @@ module NoteOut {
 	streams: [
 		[Trigger, Pitch, Velocity, Channel] >> __MidiNoteOut();
 	]
-	meta: "Sends MIDI note on events."
+	meta: "Not available yet: no framework provides __MidiNoteOut. Sends MIDI note on events."
 }
 
 module CcIn {
@@ -100,7 +103,7 @@ module CcIn {
 	streams: [
 		[Controller, Channel] >> __MidiCcIn() >> Value;
 	]
-	meta: "Receives MIDI Continuous Controller (CC) messages."
+	meta: "Not available yet: no framework provides __MidiCcIn. Receives MIDI Continuous Controller (CC) messages."
 }
 
 module CcOut {
@@ -129,5 +132,5 @@ module CcOut {
 	streams: [
 		[Value, Controller, Channel] >> __MidiCcOut();
 	]
-	meta: "Transmits MIDI Continuous Controller (CC) messages."
+	meta: "Not available yet: no framework provides __MidiCcOut. Transmits MIDI Continuous Controller (CC) messages."
 }

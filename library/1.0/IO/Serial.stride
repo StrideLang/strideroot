@@ -1,6 +1,9 @@
 #
 # Stride Standard IO Package - Serial Submodule
 #
+# Not available yet: no framework provides the platform modules this
+# package calls, so using one of its modules fails to compile with
+# "no declaration for ...".
 
 package IO::Serial
 
@@ -21,7 +24,7 @@ module Print {
 	streams: [
 		Value >> _SerialPrintModule();
 	]
-	meta: "Writes values formatted to the serial port."
+	meta: "Not available yet: no framework provides _SerialPrintModule. Writes values formatted to the serial port."
 }
 
 module Out {
@@ -44,7 +47,7 @@ module Out {
 	streams: [
 		[Input, Channel] >> __SerialOut();
 	]
-	meta: "Writes signal values to platform serial output stream."
+	meta: "Not available yet: no framework provides __SerialOut. Writes signal values to platform serial output stream."
 }
 
 module In {
@@ -67,5 +70,5 @@ module In {
 	streams: [
 		Channel >> __SerialIn() >> Output;
 	]
-	meta: "Reads signal values from platform serial input stream."
+	meta: "Not available yet: no framework provides __SerialIn. Reads signal values from platform serial input stream."
 }

@@ -1,6 +1,9 @@
 #
 # Stride Standard IO Package - OSC Submodule
 #
+# Not available yet: no framework provides the platform modules this
+# package calls, so using one of its modules fails to compile with
+# "no declaration for ...".
 
 package IO::Osc
 
@@ -36,7 +39,7 @@ module Out {
 	streams: [
 		[Input, Address, Host, Port] >> __OscOut();
 	]
-	meta: "Transmits OSC messages over UDP to a network host."
+	meta: "Not available yet: no framework provides __OscOut. Transmits OSC messages over UDP to a network host."
 }
 
 module In {
@@ -66,10 +69,10 @@ module In {
 		string Address { default: "/Stride" },
 		string Host { default: "127.0.0.1" },
 		signal Port { default: 9011 },
-		_oscInType OscInNode {}
+		signal Output { type: OutputPort.type default: 0.0 }
 	]
 	streams: [
-		[Address, Host, Port] >> OscInNode >> Output;
+		[Address, Host, Port] >> __OscIn() >> Output;
 	]
-	meta: "Receives OSC messages from a UDP network port."
+	meta: "Not available yet: no framework provides __OscIn. Receives OSC messages from a UDP network port."
 }

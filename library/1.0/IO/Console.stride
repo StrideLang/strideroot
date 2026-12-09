@@ -1,6 +1,9 @@
 #
 # Stride Standard IO Package - Console Submodule
 #
+# Not available yet: no framework provides the platform modules this
+# package calls, so using one of its modules fails to compile with
+# "no declaration for ...".
 
 package IO::Console
 
@@ -22,7 +25,7 @@ module Print {
 	streams: [
 		Value >> __ConsolePrint();
 	]
-	meta: "Prints the value of a stream to standard console output."
+	meta: "Not available yet: no framework provides __ConsolePrint. Prints the value of a stream to standard console output."
 }
 
 module Println {
@@ -43,7 +46,7 @@ module Println {
 	streams: [
 		Value >> __ConsolePrintln();
 	]
-	meta: "Prints the value of a stream to standard console output with a trailing newline."
+	meta: "Not available yet: no framework provides __ConsolePrintln. Prints the value of a stream to standard console output with a trailing newline."
 }
 
 module Log {
@@ -70,5 +73,5 @@ module Log {
 	streams: [
 		[Tag, Value] >> __ConsoleLog();
 	]
-	meta: "Logs structured timestamped telemetry messages."
+	meta: "Not available yet: no framework provides __ConsoleLog. Logs structured timestamped telemetry messages."
 }
