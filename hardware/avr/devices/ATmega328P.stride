@@ -207,6 +207,14 @@ device ATmega328P {
     peripherals: [
         uart Usart0 @ 0xC0 { ip: "avr.usart.v1" clock: Clkpr clockNeeds: [clockNeed { per: "baud" atLeast: 8 why: "USART: 8x in double speed (U2X)" }] }
     ]
+    # The vendor's register description, which stride check-registers
+    # compares the register fields above with (doc/clocking.md).
+    registerDescription: vendorFile {
+        file: "atmega328p.atdf"
+        url: "https://raw.githubusercontent.com/Rahix/avr-device/ece33f3517082198c85703abab5b957571a5032c/vendor/atmega328p.atdf"
+        sha256: "75e10ac9e932865e42aad3020b8139e68d2a09c38b236f47a885304599da288a"
+        license: "Apache-2.0 (Microchip)"
+    }
     meta: "8-bit AVR, 32 KB flash, 2 KB RAM, 1 KB EEPROM"
 }
 

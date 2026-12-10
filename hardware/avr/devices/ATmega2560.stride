@@ -265,6 +265,14 @@ device ATmega2560 {
         uart Usart2 @ 0xD0 { ip: "avr.usart.v1" clock: Clkpr clockNeeds: [clockNeed { per: "baud" atLeast: 8 why: "USART: 8x in double speed (U2X)" }] },
         uart Usart3 @ 0x130 { ip: "avr.usart.v1" clock: Clkpr clockNeeds: [clockNeed { per: "baud" atLeast: 8 why: "USART: 8x in double speed (U2X)" }] }
     ]
+    # The vendor's register description, which stride check-registers
+    # compares the register fields above with (doc/clocking.md).
+    registerDescription: vendorFile {
+        file: "atmega2560.atdf"
+        url: "https://raw.githubusercontent.com/Rahix/avr-device/ece33f3517082198c85703abab5b957571a5032c/vendor/atmega2560.atdf"
+        sha256: "be91e990a7e5ddfd65aef99b3da071d423d6d93991d4ab28ff6efc0690bf59ff"
+        license: "Apache-2.0 (Microchip)"
+    }
     meta: "8-bit AVR, 256 KB flash, 8 KB RAM, 4 KB EEPROM, 86 GPIO, 4 USARTs"
 }
 

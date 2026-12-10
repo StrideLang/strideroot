@@ -172,5 +172,13 @@ device RP2040 {
         openocd OpenOCD { target: "target/rp2040.cfg" },
         probeRs ProbeRs { chip: "RP2040" }
     ]
+    # The vendor's register description, which stride check-registers
+    # compares the register fields above with (doc/clocking.md).
+    registerDescription: vendorFile {
+        file: "RP2040.svd"
+        url: "https://raw.githubusercontent.com/raspberrypi/pico-sdk/2.3.1/src/rp2040/hardware_regs/RP2040.svd"
+        sha256: "1c72330127ae097c8c9a3661b509fcb9a94826d76a5c0d7e259eb605ddd7b0a6"
+        license: "BSD-3-Clause (pico-sdk)"
+    }
     meta: "Dual ARM Cortex-M0+ microcontroller without hardware FPU"
 }

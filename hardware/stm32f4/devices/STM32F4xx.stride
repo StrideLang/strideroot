@@ -126,6 +126,8 @@ device STM32F4xx {
         startClock { node: Hse },
         configurePll { node: MainPll with: [PllSource, PllP, PllQ] },
         # RM0090 table 10 (F405/F407): the HCLK each wait state allows, by VDD.
+        # On these chips FLASH_ACR's LATENCY is bits 2:0 and bit 3 is reserved
+        # (RM0090 3.9, and ST's STM32F407 SVD); the F42x/F43x have bits 3:0.
         setWaitStates {
             clock: Hclk
             tables: [
@@ -134,7 +136,7 @@ device STM32F4xx {
                 waitStateTable { from: 2100 to: 2399 upTo: [22000000, 44000000, 66000000, 88000000, 110000000, 132000000, 154000000, 168000000] },
                 waitStateTable { from: 1800 to: 2099 upTo: [20000000, 40000000, 60000000, 80000000, 100000000, 120000000, 140000000, 160000000] }
             ]
-            field: clockField { register: 0x40023C00 shift: 0 width: 4 }
+            field: clockField { register: 0x40023C00 shift: 0 width: 3 }
             alsoSet: 0x0700
         },
         setDividers { nodes: [Hclk, Pclk1, Pclk2] },

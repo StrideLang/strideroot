@@ -15,5 +15,13 @@ device STM32F746NG {
     flashers: [
         probeRs ProbeRs { chip: "STM32F746NGHx" }
     ]
+    # The vendor's register description, which stride check-registers
+    # compares the register fields above with (doc/clocking.md).
+    registerDescription: vendorFile {
+        file: "STM32F7x6.svd"
+        url: "https://raw.githubusercontent.com/cmsis-svd/cmsis-svd-data/c65f8551e57c770344d229dcaa0bf838fa29aff4/data/STMicro/STM32F7x6.svd"
+        sha256: "c1cc1b30d2ae3da9fea9d610a5a85b2dc34d6ec19abb108237368af6d700a638"
+        license: "STMicroelectronics SVD license (cmsis-svd-data, data/STMicro/License.html)"
+    }
     meta: "STM32F746NG ARM Cortex-M7 @ 216 MHz, 1 MB flash, 320 KB SRAM, single-precision FPU"
 }

@@ -485,6 +485,96 @@ the board fits no crystal. That is an error only for something that needs
 the node, and the error says why: "the core clock Hclk has no clock: Hse has
 no frequency ...".
 
+## Checking registers against the vendor's
+
+Register fields are typed by hand from reference manuals, and a wrong shift
+or width only shows on hardware. `stride check-registers` compares them
+with the vendor's register description instead:
+
+```text
+stride check-registers                  # every device that names one
+stride check-registers STM32F4Discovery # a board checks its device
+stride check-registers --list ATmega328P
+stride check-registers --file my.svd MyChip
+```
+
+- **What it compares:** every record with a `register:` in the device's
+  `clockTree` and `clockSequence` (factor, select, status, enable, ready
+  and bypass fields, regulator selects, wait-state fields, register writes
+  and waits), every peripheral's and GPIO port's `clockGate`, and each
+  `fuseField`.
+- **The vendor's file:** a device names it, pinned:
+
+  ```stride
+  registerDescription: vendorFile {
+      file: "STM32F407.svd"
+      url: "https://raw.githubusercontent.com/cmsis-svd/cmsis-svd-data/<commit>/data/STMicro/STM32F407.svd"
+      sha256: "e2af..."
+      license: "STMicroelectronics SVD license (...)"
+  }
+  ```
+
+  The command downloads it with curl into `<STRIDEROOT>/local/vendor/`
+  (not committed) and refuses one whose sha256 differs. It reads
+  CMSIS-SVD (peripherals, `derivedFrom`, clusters, `dim`, every way of
+  giving a field's bits) and Microchip ATDF (AVR: module instances placed in
+  address spaces).
+- **The rule:** a field must cover whole vendor fields of one name. Old ST
+  files split a factor into one field per bit (`PLLM0` to `PLLM5`), and
+  those count as one. A field is wrong when it reaches bits that no vendor
+  field has, cuts a vendor field, spans two, or sits at an address with no
+  register:
+
+  ```text
+  Core's divide is bits 4..7 of CLK.CFGR, but bit 7 of it is in no field of
+  the vendor's description (it overlaps DIV0, bit 4)
+  ```
+
+- **Fuses** are found by name, since the data names a fuse byte the way the
+  programmer does (`lfuse`). A field may be part of a vendor field whose
+  name contains it: Microchip's `SUT_CKSEL` (bits 0..5) holds `CKSEL` (bits
+  0..3).
+- **Errata:** where the vendor's file is wrong, the device says so, with
+  the manual's section. A field inside an erratum that disagrees with the
+  file is accepted; an erratum that no field needs is reported, so it goes
+  once the vendor fixes the file.
+
+  ```stride
+  errata: [
+      vendorErratum { register: 0x40007000 mask: 0x4000 why: "RM0090 5.4.1, PWR_CR for the F405/F407: bit 14 is VOS. The SVD leaves it out." }
+  ]
+  ```
+
+- **`--list`** prints each field with the vendor's name for it ("Hse's
+  enableBit, bit 16 of 0x40023800: RCC.CR.HSEON"), which is how to see that
+  an enable bit is not a ready bit: both are one bit wide, so only the names
+  tell them apart.
+
+The files the stock devices name:
+
+| Device | File | From | License |
+|---|---|---|---|
+| STM32F407VG | STM32F407.svd | cmsis-svd-data | ST's SVD license |
+| STM32F746NG, F767ZI, F769BI | STM32F7x6, F7x7, F7x9.svd | cmsis-svd-data | ST's SVD license |
+| STM32G0B1RE | STM32G0B1.svd | cmsis-svd-data | ST's SVD license |
+| RP2040, RP2350 | RP2040.svd, RP2350.svd | pico-sdk 2.3.1 | BSD-3-Clause |
+| ATmega328P, ATmega2560 | atmega328p.atdf, atmega2560.atdf | avr-device (Microchip's packs) | Apache-2.0 |
+
+What the first run found (December 2026):
+
+- **STM32F4 FLASH_ACR:** LATENCY is bits 2:0 on the F405/F407, and the
+  tree wrote bits 3:0. Fixed in the data. The table only goes to 7 wait
+  states, so no code had used bit 3.
+- **STM32F407 SVD:** PWR_CR has no VOS field; RM0090 puts it at bit 14.
+  An erratum.
+- **STM32G0B1 SVD:** RCC_PLLCFGR's PLLN is bits 15:8; RM0444 makes it bits
+  14:8. An erratum.
+
+The RP2 trees have no register fields yet (pico-sdk starts their clocks),
+so their check has nothing to compare. `RegisterCheck.*` tests the rules on
+a made-up chip, and `RegisterCheck.StockDevicesAgreeWithTheirVendorFiles`
+checks every stock device whose file is in `local/vendor/`.
+
 ## Trees so far
 
 - **STM32F4, F7 and G0:** complete, with registers and sequences.
@@ -792,6 +882,10 @@ board, and its register writes to equal the old `clock_init()`'s.
    (`clocking-plan.md` stage 5).
 9. **(done)** `clockRequests` and the solver that chooses the settings for
    them (`clocking-plan.md` stage 6).
+10. **(done)** `stride check-registers`: the clocks' register fields
+    compared with the vendor's SVD or ATDF, with `vendorErratum` for the
+    vendor's mistakes. It corrected the STM32F4's FLASH_ACR LATENCY width
+    (`clocking-plan.md` stage 8, its first part).
 
 The rest is planned in `clocking-plan.md`:
 

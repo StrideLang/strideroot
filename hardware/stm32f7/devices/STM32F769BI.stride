@@ -17,5 +17,13 @@ device STM32F769BI {
     flashers: [
         probeRs ProbeRs { chip: "STM32F769BITx" }
     ]
+    # The vendor's register description, which stride check-registers
+    # compares the register fields above with (doc/clocking.md).
+    registerDescription: vendorFile {
+        file: "STM32F7x9.svd"
+        url: "https://raw.githubusercontent.com/cmsis-svd/cmsis-svd-data/c65f8551e57c770344d229dcaa0bf838fa29aff4/data/STMicro/STM32F7x9.svd"
+        sha256: "799eba3db71b63ee466dd21fb47185ed350177f35c3ac8c4e650d5a4a0be30dc"
+        license: "STMicroelectronics SVD license (cmsis-svd-data, data/STMicro/License.html)"
+    }
     meta: "STM32F769BI ARM Cortex-M7 @ 216 MHz, 2 MB flash, 512 KB SRAM, double-precision FPU"
 }

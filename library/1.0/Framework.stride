@@ -353,6 +353,13 @@ type _DeviceType {
 			required: off
 			meta: "Peripheral instances at their base addresses: usart USART2 @ 0x40004400 { ip: bus: clockGate: }. See Peripheral.stride."
 		},
+		typeProperty RegisterDescription {
+			name: "registerDescription"
+			allowedTypes: _Any
+			default: none
+			required: off
+			meta: "The vendor's description of the chip's registers (CMSIS-SVD, or ATDF for AVR), which stride check-registers compares this device's register fields with: vendorFile { file: url: sha256: license: }, e.g. the file STM32F407.svd. Not part of a build."
+		},
 		typeProperty GpioLayout {
 			name: "gpioLayout"
 			allowedTypes: _Any
@@ -418,6 +425,36 @@ type _DeviceType {
 		}
 	]
 	inherits: [_Base]
+}
+
+# A file a vendor publishes, fetched on demand into
+# <STRIDEROOT>/local/vendor/ and checked against its sha256. Nothing in a
+# build reads it.
+type _VendorFileType {
+	typeName: "vendorFile"
+	properties: [
+		typeProperty File { name: "file" allowedTypes: _StringLiteral default: "" required: on meta: "Its name in local/vendor/, e.g. STM32F407.svd" },
+		typeProperty Url { name: "url" allowedTypes: _StringLiteral default: "" required: off meta: "Where to download it, pinned to a commit or release" },
+		typeProperty Sha256 { name: "sha256" allowedTypes: _StringLiteral default: "" required: off meta: "Its SHA-256, lowercase hex; a download that differs is refused" },
+		typeProperty License { name: "license" allowedTypes: _StringLiteral default: "" required: off meta: "The terms the vendor publishes it under" },
+		typeProperty Errata { name: "errata" allowedTypes: constrainedList { allowed: [_Any] } default: [] required: off meta: "Where the file is wrong and the data right: vendorErratum { register: mask: why: }" }
+	]
+	inherits: [_Base]
+	meta: "A vendor's file, such as a chip's CMSIS-SVD register description"
+}
+
+# A place where a vendor's register description is wrong, and the reference
+# manual it disagrees with. stride check-registers accepts a field inside
+# mask that disagrees with the file, and reports an erratum no field needs.
+type _VendorErratumType {
+	typeName: "vendorErratum"
+	properties: [
+		typeProperty Register { name: "register" allowedTypes: _IntLiteral default: 0 required: on meta: "The register's address" },
+		typeProperty Mask { name: "mask" allowedTypes: _IntLiteral default: 0 required: on meta: "The bits the file has wrong" },
+		typeProperty Why { name: "why" allowedTypes: _StringLiteral default: "" required: on meta: "What the reference manual says, with its section" }
+	]
+	inherits: [_Base]
+	meta: "A known mistake in a vendor's register description"
 }
 
 # A processor core family, shared by every platform that uses it, e.g. AVR5

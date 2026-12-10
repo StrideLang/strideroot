@@ -17,5 +17,13 @@ device STM32F767ZI {
     flashers: [
         probeRs ProbeRs { chip: "STM32F767ZITx" }
     ]
+    # The vendor's register description, which stride check-registers
+    # compares the register fields above with (doc/clocking.md).
+    registerDescription: vendorFile {
+        file: "STM32F7x7.svd"
+        url: "https://raw.githubusercontent.com/cmsis-svd/cmsis-svd-data/c65f8551e57c770344d229dcaa0bf838fa29aff4/data/STMicro/STM32F7x7.svd"
+        sha256: "f93551bd0545b0284e4592ee570e83d4394f563277eb2e0f4e4cb93f73ca7d6a"
+        license: "STMicroelectronics SVD license (cmsis-svd-data, data/STMicro/License.html)"
+    }
     meta: "STM32F767ZI ARM Cortex-M7 @ 216 MHz, 2 MB flash, 512 KB SRAM, double-precision FPU"
 }

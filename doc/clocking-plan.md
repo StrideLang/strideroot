@@ -45,7 +45,9 @@ Done:
 - `timedWrite`, `delay` and `callDriver` steps, the AVR prescaler written
   at start-up, and the CKSEL fuses checked before flashing (stage 5);
 - `clockRequests` and the solver that chooses the settings for them
-  (stage 6).
+  (stage 6);
+- every clock register field checked against the vendor's SVD or ATDF,
+  `stride check-registers` (the first part of stage 8).
 
 Checked on hardware (2026-12-02), with the clocks as shipped:
 STM32F4DISCOVERY, STM32F746G-DISCO, NUCLEO-G0B1RE, Raspberry Pi Pico 2 and
@@ -585,6 +587,41 @@ of each family.
   sequences, in an overrides file that the generator merges.
 - **A check that works today:** compare every field in a hand-written tree
   with the SVD's, so register mistakes surface without hardware.
+
+**Done, the check** (December 2026), as `clocking.md` "Checking registers
+against the vendor's" describes:
+
+- `stride check-registers` compares the clock tree's fields, the sequence's
+  register fields, the clock gates and the fuse fields with the file a
+  device names in `registerDescription: vendorFile { file: url: sha256: }`.
+  It downloads the file into `local/vendor/` and checks its sha256.
+- It reads CMSIS-SVD and Microchip ATDF, so the AVR devices are checked
+  too.
+- `vendorErratum` records where the vendor's file is wrong, with the
+  manual's section; an erratum nothing needs is reported.
+- **Found:** the STM32F4's FLASH_ACR LATENCY was a bit too wide (fixed);
+  the F407 SVD lacks PWR_CR VOS and the G0B1 SVD makes PLLN a bit too wide
+  (errata).
+- **Tests:** `RegisterCheck.*`: a made-up SVD and chip (fields that agree,
+  a wrong shift, width and address, a field spanning two, clock gates in a
+  `dim` cluster, `derivedFrom`), a made-up ATDF with fuses, errata, and
+  every stock device against its file when it has been downloaded.
+
+**Left:**
+
+- **Generating the data:** `tools/devicegen` writing the register fields
+  from the SVD, so they are not typed at all.
+- **The overrides file:** the hand-written limits, ratings, wait-state
+  tables, sequences and errata, merged by the generator.
+- **The rest of the device:** peripheral base addresses, GPIO registers and
+  interrupt numbers can be checked the same way; only the clocks are now.
+- **Field meaning:** the check sees bits, not meaning. An enable bit typed
+  where the ready bit is would pass; `--list` shows the vendor's names to
+  read. A device could name each field's vendor name to make this a check.
+- **RP2:** its trees have no register fields until Stride starts its clocks
+  without the SDK.
+- **The F42x/F43x, F401 and F411:** they need their own chip files, with
+  LATENCY and VOS as their manuals give them.
 
 ## Stage 9: changing clocks at run time
 

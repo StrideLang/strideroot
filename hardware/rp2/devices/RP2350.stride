@@ -182,5 +182,13 @@ device RP2350 {
         openocd OpenOCD { target: "target/rp2350.cfg" },
         probeRs ProbeRs { chip: "RP2350" }
     ]
+    # The vendor's register description, which stride check-registers
+    # compares the register fields above with (doc/clocking.md).
+    registerDescription: vendorFile {
+        file: "RP2350.svd"
+        url: "https://raw.githubusercontent.com/raspberrypi/pico-sdk/2.3.1/src/rp2350/hardware_regs/RP2350.svd"
+        sha256: "e75578fbc6aee06ddf875fd2fe71d7ab59fc19fb406c7eed58849a6c8cf491fd"
+        license: "BSD-3-Clause (pico-sdk)"
+    }
     meta: "Dual ARM Cortex-M33 with hardware single-precision FPU and DSP instructions"
 }

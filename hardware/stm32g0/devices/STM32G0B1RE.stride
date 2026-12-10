@@ -15,5 +15,16 @@ device STM32G0B1RE {
     flashers: [
         probeRs ProbeRs { chip: "STM32G0B1RETx" }
     ]
+    # The vendor's register description, which stride check-registers
+    # compares the register fields above with (doc/clocking.md).
+    registerDescription: vendorFile {
+        file: "STM32G0B1.svd"
+        url: "https://raw.githubusercontent.com/cmsis-svd/cmsis-svd-data/c65f8551e57c770344d229dcaa0bf838fa29aff4/data/STMicro/STM32G0B1.svd"
+        sha256: "b3c88fd9725269b28b29e46b73921321d7654691a7d5d7d332a1c6119912907e"
+        license: "STMicroelectronics SVD license (cmsis-svd-data, data/STMicro/License.html)"
+        errata: [
+            vendorErratum { register: 0x4002100C mask: 0x7F00 why: "RM0444 5.4.4, RCC_PLLCFGR: PLLN is bits 14:8 (8 to 86) and bit 15 is reserved. The SVD makes PLLN bits 15:8." }
+        ]
+    }
     meta: "STM32G0B1RE ARM Cortex-M0+ @ 64 MHz, 512 KB flash, 144 KB SRAM, LQFP64"
 }
