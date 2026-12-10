@@ -250,6 +250,13 @@ type _TypeProperty {
 			default: off
 			required: off
 			meta: "If on, the declaration this property names (a functionTest's target) is the scope of the declaration's streams: they use its entities and ports by name."
+		},
+		typeProperty CompileTime {
+			name: "compileTime"
+			allowedTypes: _SwitchLiteral
+			default: off
+			required: off
+			meta: "on when the compiler fills the value in while compiling (a port's rate, domain and size): reading it gives a constant, which is not counted among a stream's signals."
 		}
 	]
 	inherits: [_Base]

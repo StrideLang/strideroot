@@ -22,7 +22,9 @@ set(STRIDE_RUNTIME_C "${CMAKE_CURRENT_LIST_DIR}/stride_pico_runtime.c" CACHE FIL
 set(STRIDE_BOARD_HEADER "" CACHE FILEPATH "Path to generated stride_pico_board.h")
 
 if(STRIDE_BOARD_HEADER)
-  set_source_files_properties("${STRIDE_RUNTIME_C}" PROPERTIES
+  # Its prototypes check the string runtime's functions as well
+  set_source_files_properties("${STRIDE_RUNTIME_C}" "${STRIDE_STRING_RUNTIME}"
+    PROPERTIES
     COMPILE_OPTIONS "-include;${STRIDE_BOARD_HEADER}")
 endif()
 

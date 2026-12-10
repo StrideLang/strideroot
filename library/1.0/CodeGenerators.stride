@@ -23,6 +23,13 @@ type _Module {
 			allowedTypes: constrainedList { allowed: [_StreamType, _Constraint, _Any] }
 			default: []
 			required: off
+		},
+		typeProperty SuspendsDomain {
+			name: "suspendsDomain"
+			allowedTypes: constrainedEntity { allowed: [_Any, _NoneLiteral] }
+			default: none
+			required: off
+			meta: "One of the module's property ports, whose value is a domain. A call suspends that domain for the number of seconds at its main input, through the domain's sleepModule (Sleep)."
 		}
 	]
 	inherits: [_Base, _CodeGenerator, _PortedCallable]

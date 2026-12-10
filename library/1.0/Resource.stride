@@ -158,6 +158,27 @@ type _ResourceType {
 			required: off
 			meta: "Peripheral instance name (e.g. 'Timer1', 'Usart0', 'Pio0') checked against device runtimeReserves"
 		},
+		typeProperty InstructionMemory {
+			name: "instructionMemory"
+			allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] }
+			default: none
+			required: off
+			meta: "Instructions the resource holds, for a programmable peripheral whose programs the compiler encodes (a PIO block holds 32). A hardware-executed domain that holds it compiles to that peripheral's instructions, and must fit."
+		},
+		typeProperty PioStateMachine {
+			name: "pioStateMachine"
+			allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] }
+			default: none
+			required: off
+			meta: "The number of the PIO state machine this resource is (0 to 3). A PIO domain that holds it runs on that state machine."
+		},
+		typeProperty PioScratchRegister {
+			name: "pioScratchRegister"
+			allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] }
+			default: none
+			required: off
+			meta: "The PIO scratch register this resource is, by its number in PIO instructions (1 for X, 2 for Y). A signal in a PIO domain that lists it in resources: lives in that register."
+		},
 		typeProperty Native {
 			name: "native"
 			allowedTypes: constrainedList { allowed: [_NativeDependencyType] }

@@ -6,6 +6,7 @@ resource _Pio0 {
 	dependsOn: []
 	exclusive: off
 	maxInstances: 4
+	instructionMemory: 32
 	peripheral: "Pio0"
 	meta: "RP2040/RP2350 PIO0 block (shared 32-instruction memory, 4 state machines)"
 }
@@ -13,36 +14,42 @@ resource _Pio0 {
 resource _Pio0_Sm0 {
 	dependsOn: [_Pio0]
 	exclusive: on
+	pioStateMachine: 0
 	meta: "PIO0 State Machine 0 (TX/RX FIFOs, OSR/ISR, X/Y scratch registers, clock divider)"
 }
 
 resource _Pio0_Sm1 {
 	dependsOn: [_Pio0]
 	exclusive: on
+	pioStateMachine: 1
 	meta: "PIO0 State Machine 1"
 }
 
 resource _Pio0_Sm2 {
 	dependsOn: [_Pio0]
 	exclusive: on
+	pioStateMachine: 2
 	meta: "PIO0 State Machine 2"
 }
 
 resource _Pio0_Sm3 {
 	dependsOn: [_Pio0]
 	exclusive: on
+	pioStateMachine: 3
 	meta: "PIO0 State Machine 3"
 }
 
 resource _PioRegX {
 	dependsOn: [_Pio0]
 	exclusive: off
+	pioScratchRegister: 1
 	meta: "PIO 32-bit scratch register X"
 }
 
 resource _PioRegY {
 	dependsOn: [_Pio0]
 	exclusive: off
+	pioScratchRegister: 2
 	meta: "PIO 32-bit scratch register Y"
 }
 

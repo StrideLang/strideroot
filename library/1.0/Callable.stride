@@ -31,6 +31,7 @@ type _PortAttributes {
 	properties: [
 		typeProperty Rate {
 			name: "rate"
+			compileTime: on
 			allowedTypes: constrainedEntity { allowed: [_RealLiteral, _IntLiteral, _NoneLiteral] }
 			default: 0
 			writeable: off
@@ -40,6 +41,7 @@ type _PortAttributes {
 		},
 		typeProperty Domain {
 			name: "domain"
+			compileTime: on
 			allowedTypes: constrainedEntity { allowed: [
 					_StringLiteral,
 					_DomainDefinition,
@@ -62,6 +64,7 @@ type _PortAttributes {
 		},
 		typeProperty Size {
 			name: "size"
+			compileTime: on
 			allowedTypes: constrainedEntity { allowed: [
 					_IntLiteral,
 					_NoneLiteral
