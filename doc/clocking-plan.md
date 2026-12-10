@@ -43,7 +43,9 @@ Done:
 - the compiler emits the start-up, and no runtime has clock code
   (stage 4);
 - `timedWrite`, `delay` and `callDriver` steps, the AVR prescaler written
-  at start-up, and the CKSEL fuses checked before flashing (stage 5).
+  at start-up, and the CKSEL fuses checked before flashing (stage 5);
+- `clockRequests` and the solver that chooses the settings for them
+  (stage 6).
 
 Checked on hardware (2026-12-02), with the clocks as shipped:
 STM32F4DISCOVERY, STM32F746G-DISCO, NUCLEO-G0B1RE, Raspberry Pi Pico 2 and
@@ -480,6 +482,48 @@ The plan as it was written:
 
 **Goal.** A project names the frequencies it needs and the compiler finds
 the settings.
+
+**Done** (December 2026), as `clocking.md` "Clock requests" describes:
+
+- `clockRequest { node: frequency: tolerance: }` on any hardware layer.
+  `frequency: max` asks for as fast as possible. `tolerance` is in ppm and
+  counts the source's accuracy, as a `clockNeed` does.
+- **Free and fixed settings:** the settings of the layer that gives the
+  requests, and of the layers above it, are fixed. Those below are free.
+- **The search:** mux combinations, then a depth-first search over the
+  factors with interval bounds. Of the candidates, only those the evaluator,
+  the order checks and the console's needs accept count. Nodes nothing
+  needs are turned off.
+- **The ranking:** the plan's order, refined:
+  1. misses past tolerance;
+  2. `max` frequencies;
+  3. exactness;
+  4. phase-detector input;
+  5. power level;
+  6. fewest changes.
+- **Output:** `stride build -v` prints the chosen settings.
+- **Tests:**
+  - a made-up chip: max, exact, jitter before level, fixed settings, accuracy
+    against tolerance, unmeetable, the printed settings round-tripping;
+  - F4: 168 MHz with PllQ 48 MHz from HSE, and HSI's accuracy failing USB;
+  - G0: 48 MHz in range 1, and 16 MHz from HSISYS in range 2 with the PLL
+    off.
+
+**Left:**
+
+- **Needs of other peripherals as requests:** only the console's count
+  now. The program's peripherals (I2C ports, timers) could count once the
+  build knows which the program uses before it evaluates the tree.
+- **Range requests:** `frequency: min` (as slow as possible, for low power),
+  and requests with a `min:`/`max:` range.
+- **Muxes off the requested paths:** they keep their given input. One whose
+  input breaks a limit after the solver changes a clock is an error, not a
+  choice.
+- **Larger designs:** the search is exponential in the free muxes on the
+  requested paths. Independent PLLs (H7's three) multiply. Splitting the
+  search where paths share no free setting would keep them apart.
+- **The ranking:** it doesn't weigh a crystal over an RC oscillator when
+  both meet a request. Accuracy could be its own tie-break.
 
 **Schema.** `clockRequests: [clockRequest { node: Hclk frequency: max },
 clockRequest { node: PllQ frequency: 48000000 tolerance: 2500 }]` on the

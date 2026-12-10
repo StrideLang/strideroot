@@ -647,6 +647,85 @@ Still to come:
   constant, so the timer helpers in `Timer.stride` and baud-rate checks take
   the right clock instead of the core clock.
 
+## Clock requests
+
+A project can name the frequencies it needs instead of the settings, and
+the build finds the settings:
+
+```stride
+hardwareBoard UsbRig {
+    overlays: STM32F4Discovery
+    clockRequests: [
+        clockRequest { node: Hclk frequency: max },
+        clockRequest { node: PllQ frequency: 48000000 tolerance: 2500 }
+    ]
+}
+```
+
+- **What a request says:** a node and a frequency in Hz, or `max` for as
+  fast as the node's limits, ratings and power levels allow. `tolerance` is
+  in ppm and counts the source's `accuracy`, as a `clockNeed` does; without
+  one, the settings must make the frequency exactly, and the accuracy isn't
+  counted.
+- **The console's needs are requests too:** its peripheral's `clockNeeds`,
+  with the board's baud rate for `per: "baud"`.
+- **What the build may change:** the `clockSettings` of the layer that
+  gives `clockRequests`, and of every layer above it, stay as they are.
+  Those of the layers below (the device's defaults, the board under a rig)
+  are free: mux inputs, PLL and divider factors. A free regulator level is
+  dropped, so the evaluator picks the lowest that runs the clocks.
+- **Nodes nothing needs are turned off.** A node with an `enableBit` that
+  no path reaches is set `enable: off`. The paths start at the core clock,
+  the nodes the sequence writes, every peripheral's clock and the requested
+  nodes. Turning these nodes off keeps an idle PLL's ratings from holding
+  the power level up. A needed node that the defaults turn off is turned
+  on.
+- **The ranking.** The checks are applied in this order; the first one
+  that differs decides:
+  1. the requests missed;
+  2. how far past their tolerances, in ppm;
+  3. each `max` request's frequency, higher first;
+  4. how far from the frequencies asked, in ppm;
+  5. the lowest phase-detector input of the PLLs the requested clocks come
+     through, higher first (less jitter; no PLL is best);
+  6. the power level, lowest first;
+  7. the fewest settings changed from those given.
+- **What the build does with the result:** the chosen settings feed the
+  same evaluation, start-up plan and emitted code as settings written by
+  hand. `stride build -v` prints them as a `clockSettings` list. Pasted in
+  place of the requests, they fix the clocks as chosen.
+- **What it checks.** Only settings the evaluator accepts count. With a
+  `clockSequence`, a candidate must also pass the sequence's order checks.
+  When the requests are met, the console's needs must hold as well. When
+  nothing meets the requests, the error names the closest candidate, what
+  it misses and the settings the rig keeps:
+
+  > UsbRig: no clock settings meet the clock requests. The closest: PllQ
+  > is 48 MHz +/- 80000 ppm, but clockRequest PllQ asks for 48 MHz within
+  > 2500 ppm, with clockSetting PllSource { select: Hsi }, ...
+
+How it searches, in `stridegen/src/clocktree.cpp` (`Solver`):
+
+- **Mux inputs:** the free muxes a requested clock can come through are
+  tried in every combination, as given first. A mux that nothing needs in a
+  combination is tried only as given.
+- **Factors:** a depth-first search over the free factors, in the tree's
+  order, each node's value as given first. Every unset node's frequency
+  lies in an interval that its input, its factors' values, its limits and
+  its ratings give. A branch stops when that interval is empty, or when the
+  best score anything below it could reach (its lower bound) can't beat the
+  best candidate so far. Once the best `max` frequency is known, it prunes
+  every PLL multiplier that can't reach it. An exact request prunes the
+  factors that can't make its frequency.
+- **Candidates:** each candidate that improves on the best is evaluated in
+  full. On STM32F4 with both requests above it takes about a second in a
+  Debug build.
+- **Limits:** the search stops after 20 million steps. It keeps the best so
+  far and warns, or fails if it has found nothing. It tries at most 100000
+  mux combinations.
+- **Cache:** the result is cached by the tree's text, because a build
+  evaluates the tree several times.
+
 ## What other designs need
 
 The node kinds were chosen so that these designs need data, not new C++.
@@ -667,21 +746,6 @@ The node kinds were chosen so that these designs need data, not new C++.
 
 In brief; `clocking-plan.md` plans each stage in detail.
 
-- **Requests and the solver.** A project names frequencies and the compiler
-  finds the settings:
-
-  ```stride
-  clockRequests: [
-      clockRequest { node: Hclk  frequency: max },
-      clockRequest { node: PllQ  frequency: 48000000  tolerance: 0.0025 }
-  ]
-  ```
-
-  The solver searches the PLL factors (about 10^5 to 10^6 combinations per
-  PLL, trivial at compile time). It scores the candidates by how far each
-  request misses, then by lower VCO jitter (higher VCO input), then by lower
-  power. Then `clock` stops being written by hand: it becomes the core
-  node's frequency.
 - **Backends.** The same operation list for each:
 
   | Backend | Emits |
@@ -726,12 +790,13 @@ board, and its register writes to equal the old `clock_init()`'s.
 8. **(done)** `timedWrite`, `delay` and `callDriver` steps; the AVR CLKPR
    written at start-up; CKSEL fuses checked before flashing
    (`clocking-plan.md` stage 5).
+9. **(done)** `clockRequests` and the solver that chooses the settings for
+   them (`clocking-plan.md` stage 6).
 
 The rest is planned in `clocking-plan.md`:
 
 - hardware checks;
 - board facts beyond the supply;
-- the solver;
 - more designs;
 - generating devices;
 - run-time changes.

@@ -325,6 +325,13 @@ type _DeviceType {
 			required: off
 			meta: "How each node of clockTree is set: clockSetting MainPll { refDivider: 16 multiplier: 336 }, clockSetting Sysclk { select: PllP }. Merged by name and key."
 		},
+		typeProperty ClockRequests {
+			name: "clockRequests"
+			allowedTypes: constrainedList { allowed: [_Any] }
+			default: []
+			required: off
+			meta: "Frequencies the build chooses the clock settings for: clockRequest { node: Hclk frequency: max }. Settings this layer and those above give stay as they are."
+		},
 		typeProperty CoreClock {
 			name: "coreClock"
 			allowedTypes: _Any
@@ -570,6 +577,13 @@ type _HardwareBoardType {
 			default: []
 			required: off
 			meta: "Changes to the device's clock settings, by node name: clockSetting PllSource { select: Hse }"
+		},
+		typeProperty ClockRequests {
+			name: "clockRequests"
+			allowedTypes: constrainedList { allowed: [_Any] }
+			default: []
+			required: off
+			meta: "Frequencies the build chooses the clock settings for: clockRequest { node: Hclk frequency: max }, clockRequest { node: PllQ frequency: 48000000 tolerance: 2500 }. The clockSettings of this layer and those above stay as they are; the device's and lower boards' are defaults the build may change."
 		},
 		typeProperty Clock {
 			name: "clock"

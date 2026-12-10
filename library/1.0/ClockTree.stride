@@ -294,6 +294,28 @@ type _ClockSettingType {
 	meta: "How one node of the clock tree is set, named like the node: clockSetting MainPll { refDivider: 16 multiplier: 336 }. A layer above changes only the keys it gives."
 }
 
+# What a project asks of the clocks instead of setting them: the build
+# chooses the settings (doc/clocking.md, "Clock requests").
+#
+#   clockRequests: [
+#       clockRequest { node: Hclk frequency: max },
+#       clockRequest { node: PllQ frequency: 48000000 tolerance: 2500 }
+#   ]
+#
+# The clockSettings of the layer that gives clockRequests, and of the layers
+# above it, stay as they are; those of the layers below are the defaults the
+# build may change. stride build -v prints what it chose.
+type _ClockRequestType {
+	typeName: "clockRequest"
+	properties: [
+		typeProperty Node { name: "node" allowedTypes: _Any default: none required: on meta: "The clockTree node, by name" },
+		typeProperty Frequency { name: "frequency" allowedTypes: _Any default: none required: on meta: "The frequency in Hz, or max: as fast as the node's limits, ratings and power levels allow" },
+		typeProperty Tolerance { name: "tolerance" allowedTypes: _IntLiteral default: 0 required: off meta: "How far from frequency it may be, in ppm, counting its source's accuracy (USB full speed: 2500). Without it the settings must make the frequency exactly." }
+	]
+	inherits: [_Base]
+	meta: "A frequency the project needs from a node of the clock tree: clockRequest { node: PllQ frequency: 48000000 tolerance: 2500 }"
+}
+
 # How the clocks are started: the steps of a device's clockSequence, in
 # order. Each is a typed record without a name. A step for a node that is
 # not used (no path from coreClock, or from a node setDividers or
