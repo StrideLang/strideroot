@@ -18,9 +18,9 @@ device ATmega2560 {
     cpu: "atmega2560"
     compilerFlags: "-mmcu=atmega2560"
     # Clocks (doc/clocking.md, library ClockTree.stride). The CKSEL fuses
-    # pick the source and CLKPR divides it; nothing sets them at run time
-    # yet, so the settings say what Arduino boards' fuses do: the crystal,
-    # divided by 1. The board gives the crystal, and F_CPU is the tree's
+    # pick the source and CLKPR divides it. The settings say what Arduino
+    # boards' fuses do, the crystal, and divide it by 1, which the start-up
+    # writes to CLKPR. The board gives the crystal, and F_CPU is the tree's
     # core clock, so a board with another crystal needs no other change. The
     # device alone has no core clock.
     # Supply (datasheet 2549Q, "Speed Grade" and 31.2.2): the ATmega2560 runs
@@ -37,16 +37,46 @@ device ATmega2560 {
         oscillator Rc8 { frequency: 8000000 accuracy: 100000 },
         oscillator Rc128k { frequency: 128000 },
         crystalInput Xtal { min: 400000 max: 16000000 },
-        mux SystemClock { inputs: [Rc8, Rc128k, Xtal] },
+        # The CKSEL fuses pick the source: low fuse bits 3..0, datasheet
+        # table 10-1; crystal ranges in tables 10-3 and 10-5.
+        # stride flash reads them where the programmer can, and refuses to
+        # flash a program built for another source; it never writes them.
+        mux SystemClock {
+            inputs: [Rc8, Rc128k, Xtal]
+            fuseField: fuseField {
+                fuse: "lfuse" name: "CKSEL" shift: 0 width: 4
+                choices: [
+                    fuseChoice { input: Xtal codes: [0] bypass: on meta: "external clock" },
+                    fuseChoice { input: Rc8 codes: [2] meta: "calibrated internal RC oscillator" },
+                    fuseChoice { input: Rc128k codes: [3] meta: "128 kHz internal oscillator" },
+                    fuseChoice { input: Xtal codes: [4, 5] min: 32768 max: 32768 bypass: off meta: "low-frequency crystal" },
+                    fuseChoice { input: Xtal codes: [6, 7] min: 400000 max: 16000000 bypass: off meta: "full-swing crystal oscillator" },
+                    fuseChoice { input: Xtal codes: [8, 9] min: 400000 max: 900000 bypass: off meta: "low-power crystal oscillator, 0.4 to 0.9 MHz" },
+                    fuseChoice { input: Xtal codes: [10, 11] min: 900000 max: 3000000 bypass: off meta: "low-power crystal oscillator, 0.9 to 3 MHz" },
+                    fuseChoice { input: Xtal codes: [12, 13] min: 3000000 max: 8000000 bypass: off meta: "low-power crystal oscillator, 3 to 8 MHz" },
+                    fuseChoice { input: Xtal codes: [14, 15] min: 8000000 max: 16000000 bypass: off meta: "low-power crystal oscillator, 8 to 16 MHz" }
+                ]
+            }
+        },
+        # CLKPR (0x61) divides it: CLKPS in bits 3..0 codes 1 to 256 as 0
+        # to 8. The start-up writes it, so the CKDIV8 fuse, which only sets
+        # its reset value, doesn't matter.
         divider Clkpr {
             input: SystemClock
-            divide: clockField { values: [1, 2, 4, 8, 16, 32, 64, 128, 256] }
+            divide: clockField { values: [1, 2, 4, 8, 16, 32, 64, 128, 256] encode: [0, 1, 2, 3, 4, 5, 6, 7, 8] register: 0x61 shift: 0 width: 4 }
             max: 16000000
         }
     ]
     clockSettings: [
         clockSetting SystemClock { select: Xtal },
         clockSetting Clkpr { divide: 1 }
+    ]
+    # CLKPR is protected: write CLKPCE (0x80) with every other bit 0, then
+    # the prescaler within 4 cycles (datasheet "Clock Prescale Register").
+    # The start-up runs before interrupts are enabled, and the two stores
+    # are emitted back to back.
+    clockSequence: [
+        timedWrite { nodes: [Clkpr] unlock: 0x80 within: 4 }
     ]
     memory: {
         flash: 262144

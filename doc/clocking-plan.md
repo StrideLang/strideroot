@@ -41,7 +41,9 @@ Done:
 - power levels: STM32 voltage scaling and over-drive, the RP2 core
   regulator (stage 3);
 - the compiler emits the start-up, and no runtime has clock code
-  (stage 4).
+  (stage 4);
+- `timedWrite`, `delay` and `callDriver` steps, the AVR prescaler written
+  at start-up, and the CKSEL fuses checked before flashing (stage 5).
 
 Checked on hardware (2026-12-02), with the clocks as shipped:
 STM32F4DISCOVERY, STM32F746G-DISCO, NUCLEO-G0B1RE, Raspberry Pi Pico 2 and
@@ -390,6 +392,61 @@ has no `STRIDE_CLOCK_STEPS`.
 
 **Goal.** The step vocabulary covers the designs that need more than a
 write and a wait.
+
+**Done** (December 2026):
+
+- **Steps:**
+  - `timedWrite { register: unlock: value: nodes: within: }`. It writes
+    `unlock`, then `value` plus the codes of `nodes`, as two constant
+    stores. The register comes from the nodes' fields when it is left out.
+    Its nodes count as written for the order checks.
+  - `delay { cycles: }` or `delay { us: }`. Microseconds are counted at the
+    core's `max`, so the wait is never shorter. It is emitted as a loop
+    over a volatile 32-bit counter.
+  - `callDriver { function: nodes: }`. It calls `void function(void)`. Its
+    nodes count as started and written.
+- **Operations:** `ClockOperation` has `TimedWrite`, `Delay` and `Call`, and
+  the emitter makes them.
+- **AVR:**
+  - CLKPR has its field (0x61, bits 3..0, codes 0 to 8). The ATmega328P
+    and ATmega2560 sequences are `timedWrite { nodes: [Clkpr] unlock: 0x80
+    within: 4 }`.
+  - On the Uno and the Mega it compiles to `ldi r24, 0x80; sts 0x61, r24;
+    sts 0x61, r1`, 2 cycles between the writes.
+  - CKDIV8 no longer matters.
+- **Fuses:**
+  - The `SystemClock` mux has a `fuseField` with each CKSEL code's input,
+    crystal range and bypass (datasheet tables 13-1 to 13-5 and 10-1 to
+    10-5).
+  - `checkClockFuse` compares a fuse byte with the settings.
+  - `stride flash` reads each fuse with `avrdude -U lfuse:r:<file>:h` and
+    refuses on a mismatch. It does so only when the avrdude flasher has
+    `readsFuses: on`, and it never writes fuses.
+- **Tests:**
+  - `ClockTree.StepsBeyondWritesAndWaits` (a made-up chip) and
+    `ClockTree.AvrPrescalerIsWrittenAtStartUp`;
+  - `ClockTree.AvrFusesAreChecked`: the stock 0xFF, the RC, the wrong
+    crystal range, external clock against a crystal, and a reserved code;
+  - `ClockStart.AvrPrescalerIsATimedWrite` (two stores and nothing
+    between) and `ClockStart.DelaysAndDriverCalls`;
+  - `AvrdudeFuses.ReadsTheHexFormat`.
+
+**Left:**
+
+- **Hardware:** an Uno flashed with PortableBlink. It should blink as
+  before (CLKPR written to 1, as it was). A rig with `divide: 8` should
+  blink at the same rate, since `F_CPU` follows.
+- **The fuse check on a programmer:** it has not been run against avrdude.
+  The test reads avrdude's file format, but not through a fake avrdude,
+  since `findAvrTool` can't be pointed at one. It needs an ISP programmer
+  and `--port=usb`.
+- **The Mega's bootloader** (stk500v2) may read the real fuses. If it does,
+  the Mega's flasher can turn `readsFuses` on. Not checked.
+- **SUT and CKOUT** are not described: they don't change the frequency.
+- A `delay` counts loop iterations, each more than one cycle, so it waits
+  longer than asked: several times longer on a Cortex-M.
+
+The plan as it was written:
 
 **Schema.**
 

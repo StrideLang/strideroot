@@ -93,7 +93,8 @@ type _ProbeRsType {
 type _AvrdudeType {
 	typeName: "avrdude"
 	properties: [
-		typeProperty Programmer { name: "programmer" allowedTypes: _StringLiteral default: "arduino" required: off meta: "avrdude programmer id, e.g. 'arduino', 'wiring'" }
+		typeProperty Programmer { name: "programmer" allowedTypes: _StringLiteral default: "arduino" required: off meta: "avrdude programmer id, e.g. 'arduino', 'wiring'" },
+		typeProperty ReadsFuses { name: "readsFuses" allowedTypes: _SwitchLiteral default: off required: off meta: "on when the programmer reads the chip's fuses (an ISP programmer such as 'usbasp' or 'avrisp'): stride flash then checks the clock fuses (CKSEL) against the clock tree before writing, and never writes them. Off for a bootloader: optiboot answers every fuse read with 0." }
 	]
 	inherits: [_SerialFlasherType]
 	meta: "AVRDUDE"

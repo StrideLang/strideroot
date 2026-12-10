@@ -9,7 +9,9 @@ Status: every platform takes its core clock from the clock tree
   runtime runs the register writes it generates.
 - **RP2040 and RP2350:** pico-sdk starts the clocks from the tree's
   settings, passed to it as compile definitions.
-- **AVR:** the fuses choose the clock and the board's crystal gives it.
+- **AVR:** the fuses choose the source and the board's crystal gives it.
+  The start-up writes the CLKPR prescaler with a timed write, and `stride
+  flash` checks the CKSEL fuses where the programmer can read them.
 
 On every platform, the limits that depend on the board's supply voltage
 (speed grades, wait-state tables) are checked against the voltage the
@@ -155,6 +157,9 @@ The rules:
 | `setPowerLevel { node: Vos }` | Writes the chosen power level's `value` to the regulator's `selectField`, then takes the level's `steps` (see Power levels) |
 | `finishPowerLevel { node: Vos }` | Takes the chosen level's `finish` steps, such as STM32F7 over-drive once the PLL runs |
 | `writeRegister { register: mask: value: meta: }`, `waitRegister { ... }` | A write or a wait the tree has no node or step for |
+| `timedWrite { nodes: [Clkpr] unlock: 0x80 within: 4 }` | A protected register: writes `unlock`, then the nodes' codes (plus a fixed `value:`), both whole-register writes, the second within `within` cycles. `register:` may be left out when the nodes' fields give it. |
+| `delay { cycles: 250 }`, `delay { us: 1000 }` | Waits at least that long, for an oscillator that has a start-up time instead of a ready bit. Microseconds are counted at the fastest the core may run (its `max`, else its frequency). |
+| `callDriver { function: "board_clocks_start" nodes: [Pll] }` | Calls a C function the framework's runtime provides, for what steps can't describe. The order checks count the nodes it lists as started and set by it; what it does is not checked. |
 | `whenFaster { clock: Hclk above: 180000000 steps: [...] }` | Steps only some speeds need. No device uses it since power levels came. |
 | `sdkDefine { name: "SYS_CLK_HZ" node: ClkSys }`, `sdkDefine { name: "PLL_SYS_POSTDIV1" node: PllSysPostDiv1 factor: "divide" }`, `sdkDefine { name: "SYS_CLK_VREG_VOLTAGE_MIN" node: Vreg factor: "value" }`, `sdkDefine { name: "SYS_CLK_VREG_VOLTAGE_AUTO_ADJUST" value: 1 }` | For a framework whose SDK starts the clocks: a compile definition that carries a node's frequency, one of its settings, a regulator's level, or a fixed value to the SDK. It writes no register. |
 
@@ -199,7 +204,7 @@ int main(void) {
   ...
 ```
 
-So a device whose sequence writes no register (AVR, RP2) still links. No
+So a device whose sequence writes no register (RP2) still links. No
 runtime knows a clock controller. The `clockController`, `flashInterface`
 and `power` peripherals stay in the device as a description of the blocks.
 `stride_board.h` keeps only `STRIDE_CORE_CLOCK_HZ` and a comment listing
@@ -493,9 +498,80 @@ no frequency ...".
 - **ATmega328P and ATmega2560:** the RC oscillators, the crystal, the CKSEL
   mux and the CLKPR divider. Their speed grades and crystal ranges come from
   the datasheets (42735 and 2549Q). The ATmega2560 runs only at 4.5 to 5.5
-  V; the 8 MHz grade at 2.7 V is the 640/1280/1281's. Nothing sets them at run time, since the fuses
-  choose the source and CLKPR stays at its reset value. Only the frequency
-  is used, as `F_CPU`.
+  V; the 8 MHz grade at 2.7 V is the 640/1280/1281's. The start-up writes
+  CLKPR (see AVR clocks), and the frequency is `F_CPU`.
+
+### AVR clocks
+
+CLKPR (0x61) divides the system clock. It is protected: CLKPCE (0x80) is
+written with every other bit 0, then the prescaler within 4 cycles. The
+sequence is one step:
+
+```stride
+clockSequence: [
+    timedWrite { nodes: [Clkpr] unlock: 0x80 within: 4 }
+]
+```
+
+The emitter makes it two constant stores with nothing between them. On the
+ATmega328P that is `sts 0x61, r24` then `sts 0x61, r1`, 2 cycles apart. The
+start-up runs first in `main()`, before interrupts are enabled. So a
+project's `clockSetting Clkpr { divide: 8 }` now takes effect, and `F_CPU`
+is 2 MHz on an Uno. The CKDIV8 fuse, which only sets CLKPR's reset value,
+doesn't matter.
+
+The CKSEL fuses pick the source, and nothing at run time can change them.
+The `SystemClock` mux describes them with a `fuseField`: the fuse byte
+(`lfuse`), the field, and the codes for each input. A crystal code also
+gives the range it is for:
+
+```stride
+mux SystemClock {
+    inputs: [Rc8, Rc128k, Xtal]
+    fuseField: fuseField {
+        fuse: "lfuse" name: "CKSEL" shift: 0 width: 4
+        choices: [
+            fuseChoice { input: Rc8 codes: [2] meta: "calibrated internal RC oscillator" },
+            fuseChoice { input: Xtal codes: [14, 15] min: 8000000 max: 16000000 bypass: off meta: "low-power crystal oscillator, 8 to 16 MHz" },
+            ...
+        ]
+    }
+}
+```
+
+`stride flash` reads each fuse a `fuseField` names before it writes the
+program, and refuses when the code doesn't match the settings: another
+input, a crystal outside the code's range, or a crystal where the code
+takes a clock signal (`bypass`). Fuses are never written: a wrong clock
+fuse can leave a chip that only a high-voltage programmer recovers. The
+error says so, and names the setting that would match the chip:
+
+```
+stride: error: ArduinoUno: the chip's lfuse is 0xE2, so CKSEL is 0x2, which
+runs SystemClock from Rc8 (calibrated internal RC oscillator), but the clock
+settings run it from Xtal, and the program was built for that. stride flash
+never writes fuses: program them with an ISP programmer, or set
+clockSetting SystemClock { select: Rc8 }.
+```
+
+The check runs only when the avrdude flasher says it reads fuses
+(`readsFuses: on`), as an ISP programmer does. A bootloader doesn't:
+optiboot, on the Uno, answers every fuse read with 0, which would look like
+an external clock. So the stock boards leave it off. A rig that flashes
+with a programmer turns it on:
+
+```stride
+hardwareBoard MyUno {
+    overlays: ArduinoUno
+    flashers: [ avrdude Avrdude { programmer: "usbasp" readsFuses: on } ]
+}
+```
+
+Then flash with `stride flash --port=usb`, the port usbasp takes. Add
+`--no-board-check` when the board's own USB port isn't connected. This
+path has not been run against a programmer yet.
+`checkClockFuse` (`clocktree.hpp`) does the check;
+`ClockTree.AvrFusesAreChecked` tests it.
 
 ## Peripherals and other consumers
 
@@ -577,14 +653,14 @@ The node kinds were chosen so that these designs need data, not new C++.
 
 | Design | What it needs | How the tree takes it |
 |---|---|---|
-| AVR | Source chosen by fuses (CKSEL, CKDIV8). CLKPR needs a timed write (CLKPCE, then the value within 4 cycles). | A field that a fuse writes. A timed-write step. |
+| AVR | Source chosen by fuses (CKSEL, CKDIV8). CLKPR needs a timed write (CLKPCE, then the value within 4 cycles). | A `fuseField` the flasher checks (done). A `timedWrite` step (done). |
 | STM32F4/F7 | AHB codes that aren't linear (no ÷32). APB timer clocks run at twice the APB clock when its divider isn't 1. | `values` with `encode` (done). A `multiplier` node whose factor depends on a condition. |
 | STM32H7 | Fractional PLL N. An enable on each output. Limits that depend on the voltage scale. Kernel-clock muxes in peripherals. | Fractional factors. Limits per power level (done). Peripherals that refer to a mux (`kernelClock`, done). |
 | RP2040/RP2350 | Two post dividers in a row. Glitchless plus aux muxes. int.frac dividers. | Two dividers (done). The order the muxes switch in, as steps. Fractional factors. |
 | SAMD21/51 | GCLK generators: any source to any generator, any peripheral to any generator. DFLL48M locks to a reference clock. Writes wait for a sync-busy bit. | Muxes in front of each consumer, a PLL that has a reference clock, `waitRegister` |
 | i.MX RT | PFDs that give f × 18 / N. Clock roots made of a mux and a divider. | A factor that is a numerator over the register value |
 | nRF52 | Fixed HFCLK; only the source changes | A mux and fixed nodes |
-| ESP32 | Set through ROM or IDF calls, with presets | A node that a driver call sets |
+| ESP32 | Set through ROM or IDF calls, with presets | A `callDriver` step that sets the nodes it lists (done), or `sdkDefine` |
 | Hosted | Nothing to program | No tree; `clock` is a fact or absent |
 
 ## Still to design
@@ -614,12 +690,6 @@ In brief; `clocking-plan.md` plans each stage in detail.
   | C++ generator (`Codegen::Cpp`) | The same operations as a C function, and `constexpr` frequencies, once the generator builds for boards |
   | JIT and hosted targets | Nothing to program |
 
-- **AVR at run time.**
-  - Writing CLKPR from the tree needs a timed-write step: CLKPCE, then the
-    value within 4 cycles.
-  - The fuses should be read and checked against the tree's CKSEL choice,
-    never written, since a wrong fuse can make a chip unprogrammable
-    without a high-voltage programmer.
 - **RP2 without the SDK's clock code.** Stride's own register sequence
   would need the glitchless and aux mux switching order as steps. It is
   worth doing only if a project needs settings the SDK can't make.
@@ -653,12 +723,14 @@ board, and its register writes to equal the old `clock_init()`'s.
    (`clocking-plan.md` stage 3).
 7. **(done)** The compiler emits the start-up, `__stride_clocks_start()`,
    and no runtime has clock code (`clocking-plan.md` stage 4).
+8. **(done)** `timedWrite`, `delay` and `callDriver` steps; the AVR CLKPR
+   written at start-up; CKSEL fuses checked before flashing
+   (`clocking-plan.md` stage 5).
 
 The rest is planned in `clocking-plan.md`:
 
 - hardware checks;
 - board facts beyond the supply;
-- more step kinds;
 - the solver;
 - more designs;
 - generating devices;

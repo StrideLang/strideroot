@@ -218,10 +218,40 @@ type _MuxType {
 	properties: [
 		typeProperty Inputs { name: "inputs" allowedTypes: constrainedList { allowed: [_Any] } required: on meta: "The nodes it can pick from" },
 		typeProperty SelectField { name: "selectField" allowedTypes: _Any default: none required: off meta: "Where the choice is written, a clockField whose encode is parallel to inputs" },
-		typeProperty StatusField { name: "statusField" allowedTypes: _Any default: none required: off meta: "Where the choice reads back once the switch is done (STM32 SWS), a clockField with the same codes" }
+		typeProperty StatusField { name: "statusField" allowedTypes: _Any default: none required: off meta: "Where the choice reads back once the switch is done (STM32 SWS), a clockField with the same codes" },
+		typeProperty FuseField { name: "fuseField" allowedTypes: _Any default: none required: off meta: "When fuses make the choice (AVR CKSEL), a fuseField that says which codes pick which input. stride flash reads the fuses and checks them; it never writes them." }
 	]
 	inherits: [_ClockNodeType]
 	meta: "Picks one of its inputs (STM32 SYSCLK switch, PLL source, AVR CKSEL fuses)"
+}
+
+# A mux that fuses set, not a register. The fuses are read by the programmer
+# and checked against the settings before flashing, never written: a wrong
+# clock fuse can leave a chip that only a high-voltage programmer recovers.
+type _FuseFieldType {
+	typeName: "fuseField"
+	properties: [
+		typeProperty Fuse { name: "fuse" allowedTypes: _StringLiteral required: on meta: "The programmer's name for the fuse byte: 'lfuse' for avrdude" },
+		typeProperty FieldName { name: "name" allowedTypes: _StringLiteral default: "" required: off meta: "The datasheet's name for the field, for messages: 'CKSEL'" },
+		typeProperty Shift { name: "shift" allowedTypes: _IntLiteral default: 0 required: off meta: "Lowest bit of the field in the byte" },
+		typeProperty Width { name: "width" allowedTypes: _IntLiteral default: 8 required: off meta: "Bits in the field" },
+		typeProperty Choices { name: "choices" allowedTypes: constrainedList { allowed: [_Any] } default: [] required: off meta: "fuseChoice entries: the codes that pick each input" }
+	]
+	inherits: [_Base]
+	meta: "Where a fuse-set mux's choice lives, and the codes for each input"
+}
+
+type _FuseChoiceType {
+	typeName: "fuseChoice"
+	properties: [
+		typeProperty Input { name: "input" allowedTypes: _Any required: on meta: "The mux's input these codes pick" },
+		typeProperty Codes { name: "codes" allowedTypes: constrainedList { allowed: [_IntLiteral] } required: on meta: "The field's values that pick it" },
+		typeProperty Min { name: "min" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "The lowest frequency of the input these codes are for, in Hz (an oscillator mode for a range of crystals)" },
+		typeProperty Max { name: "max" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "The highest frequency of the input these codes are for, in Hz" },
+		typeProperty Bypass { name: "bypass" allowedTypes: constrainedEntity { allowed: [_SwitchLiteral, _NoneLiteral] } default: none required: off meta: "on when these codes take a clock signal on the crystal pins (the input's bypass: on), off when they drive a crystal" }
+	]
+	inherits: [_Base]
+	meta: "The fuse codes that pick one input of a mux"
 }
 
 # The core's regulator. It is not a clock, but it is part of the tree so
@@ -373,6 +403,39 @@ type _WaitRegisterType {
 	]
 	inherits: [_ClockStepType]
 	meta: "Waits until register & mask == value"
+}
+
+type _TimedWriteType {
+	typeName: "timedWrite"
+	properties: [
+		typeProperty Register { name: "register" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "Its address; left out, the nodes' fields give it" },
+		typeProperty Unlock { name: "unlock" allowedTypes: _IntLiteral required: on meta: "The value written first, which opens the window: CLKPCE alone, 0x80" },
+		typeProperty Value { name: "value" allowedTypes: _IntLiteral default: 0 required: off meta: "Fixed bits of the second write, besides the nodes' codes" },
+		typeProperty Nodes { name: "nodes" allowedTypes: constrainedList { allowed: [_Any] } default: [] required: off meta: "Dividers and muxes whose codes the second write carries (AVR Clkpr), all in the register" },
+		typeProperty Within { name: "within" allowedTypes: _IntLiteral required: on meta: "The cycles the second write must follow the first in: 4 for CLKPR" }
+	]
+	inherits: [_ClockStepType]
+	meta: "A protected write: unlock, then the value, both whole-register writes, back to back. The start-up runs before interrupts are enabled, so nothing comes between them."
+}
+
+type _DelayType {
+	typeName: "delay"
+	properties: [
+		typeProperty Cycles { name: "cycles" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "Core clock cycles" },
+		typeProperty Us { name: "us" allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] } default: none required: off meta: "Microseconds, counted at the fastest the core clock may run (its max), so the wait is never shorter" }
+	]
+	inherits: [_ClockStepType]
+	meta: "Waits a fixed time, for an oscillator that has a start-up time instead of a ready bit. At least that long: the loop takes more than a cycle per count."
+}
+
+type _CallDriverType {
+	typeName: "callDriver"
+	properties: [
+		typeProperty Function { name: "function" allowedTypes: _StringLiteral required: on meta: "A C function the framework's runtime provides, void name(void)" },
+		typeProperty Nodes { name: "nodes" allowedTypes: constrainedList { allowed: [_Any] } default: [] required: off meta: "The nodes it starts and sets: the order checks count them as started and written here" }
+	]
+	inherits: [_ClockStepType]
+	meta: "Calls the framework's C code for what the steps can't describe. Prefer steps: what a driver does is not checked."
 }
 
 type _WhenFasterType {
