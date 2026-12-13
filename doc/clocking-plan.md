@@ -607,12 +607,37 @@ against the vendor's" describes:
   `dim` cluster, `derivedFrom`), a made-up ATDF with fuses, errata, and
   every stock device against its file when it has been downloaded.
 
+**Done, generating** (December 2026), as `clocking.md` "Generated device
+files" describes. It is `stride devicegen` rather than a separate
+`tools/devicegen`, since it reuses the check's SVD and ATDF reader:
+
+- **The source is the overrides file:** `hardware/<family>/sources/<Name>.stride`
+  is the device file with `vendorBit`, `vendorField` and `vendorMask` naming
+  the vendor's fields where the bits were. Limits, ratings, wait-state
+  tables, sequences, errata and comments are written by hand there and
+  copied. A key the record gives itself wins over the vendor's.
+- **The output is committed:** `devices/<Name>.stride`, headed "Generated
+  by stride devicegen ... Do not edit". `--check` fails on a difference.
+- **STM32F7:** `STM32F7xx` is generated, 66 fields from `STM32F7x6.svd`.
+  The generated file is the hand-written one plus the header and the
+  family's `registerDescription`: every field came out as it was typed, so
+  the tree, the operations and the emitted start-up are unchanged.
+- **Tests:** `RegisterGen.*`: fields from a made-up SVD (split fields
+  included), what the source gives winning, errors that name the device,
+  line, node and field, the output's folder and line endings, and every
+  stock source regenerated against its committed file.
+
 **Left:**
 
-- **Generating the data:** `tools/devicegen` writing the register fields
-  from the SVD, so they are not typed at all.
-- **The overrides file:** the hand-written limits, ratings, wait-state
-  tables, sequences and errata, merged by the generator.
+- **More families:** STM32G0 (its PLLN erratum is the first `width:`
+  override), STM32F4 and the AVRs. ATDF names need a convention for fuse
+  fields (`FUSE.LOW.CKSEL`), which `vendorField` doesn't have yet.
+- **Base addresses:** peripheral and port addresses (`RCC @ 0x40023800`)
+  are still typed; they could name the SVD's peripheral the same way.
+- **Masks built from several fields:** `alsoSet: 0x0300` (PRFTEN | ARTEN)
+  is still a number.
+- **Generating from the vendor's file alone:** nodes, limits and sequences
+  stay hand-written; only register positions are generated.
 - **The rest of the device:** peripheral base addresses, GPIO registers and
   interrupt numbers can be checked the same way; only the clocks are now.
 - **Field meaning:** the check sees bits, not meaning. An enable bit typed

@@ -55,7 +55,10 @@
 #
 # A setting's code: encode[i] for values[i] when encode is given, else the
 # value minus offset. Register addresses are absolute, as in clockGate.
-# A bit is { register: bit: }.
+# A bit is { register: bit: }. In a device source (hardware/<family>/
+# sources/), fields name the vendor's instead: { vendorBit: "RCC.CR.HSEON" },
+# clockField { vendorField: "RCC.PLLCFGR.PLLM" }, and stride devicegen writes
+# the generated file with their bits (doc/clocking.md).
 #
 # The build checks that every code fits its field, that encode lists match
 # values (or a mux's inputs), and that no two fields that are written share
@@ -74,7 +77,8 @@ type _ClockFieldType {
 		typeProperty Shift { name: "shift" allowedTypes: _IntLiteral default: 0 required: off meta: "Lowest bit of the field" },
 		typeProperty Width { name: "width" allowedTypes: _IntLiteral default: 0 required: off meta: "Bits in the field" },
 		typeProperty Offset { name: "offset" allowedTypes: _IntLiteral default: 0 required: off meta: "Code = value - offset when there is no encode: 1 when the register holds M - 1" },
-		typeProperty Encode { name: "encode" allowedTypes: constrainedList { allowed: [_IntLiteral] } default: [] required: off meta: "Codes, parallel to values (or to a mux's inputs): [0, 4, 5, 6, 7] for an APB prescaler of 1, 2, 4, 8, 16" }
+		typeProperty Encode { name: "encode" allowedTypes: constrainedList { allowed: [_IntLiteral] } default: [] required: off meta: "Codes, parallel to values (or to a mux's inputs): [0, 4, 5, 6, 7] for an APB prescaler of 1, 2, 4, 8, 16" },
+		typeProperty VendorField { name: "vendorField" allowedTypes: _StringLiteral default: "" required: off meta: "In a device source only: the vendor's field, PERIPHERAL.REGISTER.FIELD (RCC.PLLCFGR.PLLM), whose register, shift and width stride devicegen writes in its place (doc/clocking.md, Generated device files)" }
 	]
 	inherits: [_Base]
 	meta: "The limits of a setting and the register field its code goes to"
@@ -410,6 +414,7 @@ type _WriteRegisterType {
 	properties: [
 		typeProperty Register { name: "register" allowedTypes: _IntLiteral required: on meta: "Its address" },
 		typeProperty Mask { name: "mask" allowedTypes: _IntLiteral required: on meta: "The bits it changes" },
+		typeProperty VendorMask { name: "vendorMask" allowedTypes: _StringLiteral default: "" required: off meta: "In a device source only: the vendor's field (PWR.CR1.ODEN), whose register and mask stride devicegen writes in its place" },
 		typeProperty Value { name: "value" allowedTypes: _IntLiteral required: on meta: "Their new value" }
 	]
 	inherits: [_ClockStepType]
@@ -421,6 +426,7 @@ type _WaitRegisterType {
 	properties: [
 		typeProperty Register { name: "register" allowedTypes: _IntLiteral required: on meta: "Its address" },
 		typeProperty Mask { name: "mask" allowedTypes: _IntLiteral required: on meta: "The bits it reads" },
+		typeProperty VendorMask { name: "vendorMask" allowedTypes: _StringLiteral default: "" required: off meta: "In a device source only: the vendor's field (PWR.CR1.ODEN), whose register and mask stride devicegen writes in its place" },
 		typeProperty Value { name: "value" allowedTypes: _IntLiteral required: on meta: "What they must read" }
 	]
 	inherits: [_ClockStepType]
