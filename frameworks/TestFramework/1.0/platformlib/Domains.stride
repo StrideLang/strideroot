@@ -18,7 +18,7 @@ _domainDefinition RootDomain {
     domainIncludes: ["ReadWriteClasses.hpp",
 	"Synchronization.hpp",
 	"Helper.hpp"]
-	domainFunctionCode: '
+	domainFunctionCode: r'
 // RtAudio RootDomain template
 //[[Includes]]
 //[[/Includes]]

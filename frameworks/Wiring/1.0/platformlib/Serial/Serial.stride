@@ -114,7 +114,7 @@ _domainDefinition SerialInDomain {
     'char buffer[8];']
   substitutions: ["in_channels", _NumSerialInChannels]
 	domainFunctionCode: ''
-	domainProcessingCode: "
+	domainProcessingCode: r"
     while (Serial.available() > 0) {
         buffer[counter] = Serial.read();
         if (buffer[counter] == '\n') {
