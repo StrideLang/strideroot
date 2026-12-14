@@ -83,6 +83,7 @@ target_link_options(stride_firmware PRIVATE
   ${_arch_flags}
   -specs=nosys.specs
   -specs=nano.specs
+  -Wl,-u,_printf_float
   "-T${_linker_script}"
   -Wl,--gc-sections
   -Wl,-z,noexecstack

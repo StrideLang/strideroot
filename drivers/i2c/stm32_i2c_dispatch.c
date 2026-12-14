@@ -149,11 +149,11 @@ void __stride_stm32_i2c_init(void) {
 }
 
 static inline int32_t i2c_handle_bus(int32_t dev) {
-  return (dev >> 16) & 0xFFFF;
+  return (dev >> 10) & 0x1F;
 }
 
 static inline int32_t i2c_handle_addr(int32_t dev) {
-  return dev & 0xFFFF;
+  return dev & 0x3FF;
 }
 
 void __stride_stm32_i2c_write_byte(int32_t dev, int32_t byte,

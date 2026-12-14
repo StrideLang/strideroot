@@ -67,6 +67,7 @@ extern uint8_t __stride_AvrTickDomain_state[] __attribute__((weak));
 int32_t AvrLoopDomain_init(void *state) __attribute__((weak));
 int32_t AvrLoopDomain_process(void *state) __attribute__((weak));
 extern uint8_t __stride_AvrLoopDomain_state[] __attribute__((weak));
+void __stride_avr_i2c_init(void) __attribute__((weak));
 
 #ifdef STRIDE_ISR_DECLARATIONS
 STRIDE_ISR_DECLARATIONS
@@ -302,6 +303,9 @@ int main(void) {
   }
   serial_start();
   tick_start();
+  if (__stride_avr_i2c_init) {
+    __stride_avr_i2c_init();
+  }
 
   if (RootDomain_init) {
     RootDomain_init(__stride_RootDomain_state);

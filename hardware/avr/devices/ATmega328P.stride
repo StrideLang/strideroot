@@ -205,7 +205,8 @@ device ATmega328P {
     # count from the CPU clock. Their power reduction bits (PRR) turn
     # them off when set, so they are not a clockGate.
     peripherals: [
-        uart Usart0 @ 0xC0 { ip: "avr.usart.v1" clock: Clkpr clockNeeds: [clockNeed { per: "baud" atLeast: 8 why: "USART: 8x in double speed (U2X)" }] }
+        uart Usart0 @ 0xC0 { ip: "avr.usart.v1" clock: Clkpr clockNeeds: [clockNeed { per: "baud" atLeast: 8 why: "USART: 8x in double speed (U2X)" }] },
+        i2c Twi0 @ 0xB8 { ip: "avr.twi.v1" clock: Clkpr }
     ]
     # The vendor's register description, which stride check-registers
     # compares the register fields above with (doc/clocking.md).

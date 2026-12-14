@@ -263,7 +263,8 @@ device ATmega2560 {
         uart Usart0 @ 0xC0 { ip: "avr.usart.v1" clock: Clkpr clockNeeds: [clockNeed { per: "baud" atLeast: 8 why: "USART: 8x in double speed (U2X)" }] },
         uart Usart1 @ 0xC8 { ip: "avr.usart.v1" clock: Clkpr clockNeeds: [clockNeed { per: "baud" atLeast: 8 why: "USART: 8x in double speed (U2X)" }] },
         uart Usart2 @ 0xD0 { ip: "avr.usart.v1" clock: Clkpr clockNeeds: [clockNeed { per: "baud" atLeast: 8 why: "USART: 8x in double speed (U2X)" }] },
-        uart Usart3 @ 0x130 { ip: "avr.usart.v1" clock: Clkpr clockNeeds: [clockNeed { per: "baud" atLeast: 8 why: "USART: 8x in double speed (U2X)" }] }
+        uart Usart3 @ 0x130 { ip: "avr.usart.v1" clock: Clkpr clockNeeds: [clockNeed { per: "baud" atLeast: 8 why: "USART: 8x in double speed (U2X)" }] },
+        i2c Twi0 @ 0xB8 { ip: "avr.twi.v1" clock: Clkpr }
     ]
     # The vendor's register description, which stride check-registers
     # compares the register fields above with (doc/clocking.md).
