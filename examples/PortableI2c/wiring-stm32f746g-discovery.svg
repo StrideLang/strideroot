@@ -1,0 +1,158 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="520" viewBox="0 0 960 520" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <title>PortableI2c wiring: STM32F746G-DISCO + GY-521 (MPU-6050)</title>
+  <rect width="960" height="520" fill="#ffffff"/>
+
+  <!-- Header -->
+  <text x="36" y="36" font-size="20" font-weight="600" fill="#1b1b1b">PortableI2c wiring: STM32F746G-DISCO + GY-521 (MPU-6050)</text>
+  <text x="36" y="58" font-size="13" fill="#555555">I2C1 (SensorBus, 400 kHz, stm32.i2c.v2): Arduino header D15 (PB8) = SCL, D14 (PB9) = SDA, 3V3 power, GND. Address 0x68.</text>
+
+  <!-- ==================== STM32F746G-DISCO BOARD (BACK VIEW: ARDUINO HEADERS) ==================== -->
+  <g id="stm32f7-board">
+    <!-- PCB -->
+    <rect x="40" y="92" width="340" height="330" rx="10" fill="#186a3b" stroke="#0d4425" stroke-width="2"/>
+    <!-- Mounting holes -->
+    <circle cx="58" cy="110" r="5" fill="#ffffff" stroke="#c9b25f" stroke-width="2.5"/>
+    <circle cx="362" cy="110" r="5" fill="#ffffff" stroke="#c9b25f" stroke-width="2.5"/>
+    <circle cx="58" cy="404" r="5" fill="#ffffff" stroke="#c9b25f" stroke-width="2.5"/>
+    <circle cx="362" cy="404" r="5" fill="#ffffff" stroke="#c9b25f" stroke-width="2.5"/>
+
+    <!-- ST-LINK Micro-USB (left edge) -->
+    <rect x="28" y="136" width="22" height="44" rx="2" fill="#c9cdd2" stroke="#7c838b" stroke-width="1.5"/>
+    <text x="74" y="162" font-size="9" font-weight="600" fill="#d9f5e4">ST-LINK USB</text>
+
+    <!-- MCU (STM32F746NG BGA) -->
+    <rect x="92" y="214" width="96" height="86" rx="3" fill="#1e1e1e" stroke="#444444" stroke-width="1.5"/>
+    <circle cx="102" cy="224" r="3" fill="#555555"/>
+    <text x="140" y="254" font-size="10" font-weight="600" text-anchor="middle" font-family="Consolas, Menlo, monospace" fill="#e0e0e0">STM32F746NG</text>
+    <text x="140" y="270" font-size="8.5" text-anchor="middle" font-family="Consolas, Menlo, monospace" fill="#9aa8a0">Cortex-M7 216MHz</text>
+
+    <!-- Board title -->
+    <text x="148" y="346" font-size="12" font-weight="700" text-anchor="middle" fill="#ffffff">STM32F746G-DISCO</text>
+    <text x="148" y="363" font-size="10" text-anchor="middle" fill="#b7e4c7">(Back view &#x2014; Arduino Uno V3 headers)</text>
+
+    <!-- Arduino CN4 header (top right: D15/SCL, D14/SDA, AREF, GND, D13..D8) -->
+    <rect x="242" y="106" width="124" height="22" rx="2" fill="#181818"/>
+    <text x="242" y="102" font-size="9" font-weight="700" fill="#ffffff">CN4 (Arduino D8&#x2013;D15)</text>
+
+    <!-- Highlighted pins on CN4 -->
+    <!-- D15 (PB8 / SCL) -->
+    <circle cx="258" cy="117" r="5.5" fill="#e09f00" stroke="#ffffff" stroke-width="1.8"/>
+    <text x="258" y="143" font-size="9.5" font-weight="700" text-anchor="middle" font-family="Consolas, Menlo, monospace" fill="#fff3bf">D15</text>
+    <text x="258" y="155" font-size="8" text-anchor="middle" font-family="Consolas, Menlo, monospace" fill="#fff3bf">SCL</text>
+
+    <!-- D14 (PB9 / SDA) -->
+    <circle cx="288" cy="117" r="5.5" fill="#1d6fd6" stroke="#ffffff" stroke-width="1.8"/>
+    <text x="288" y="143" font-size="9.5" font-weight="700" text-anchor="middle" font-family="Consolas, Menlo, monospace" fill="#d0ebff">D14</text>
+    <text x="288" y="155" font-size="8" text-anchor="middle" font-family="Consolas, Menlo, monospace" fill="#d0ebff">SDA</text>
+
+    <!-- Decorative pins on CN4 -->
+    <circle cx="314" cy="117" r="2.5" fill="#666666"/>
+    <circle cx="332" cy="117" r="2.5" fill="#666666"/>
+    <circle cx="350" cy="117" r="2.5" fill="#666666"/>
+
+    <!-- Arduino CN6 Power header (bottom right: IOREF, NRST, 3V3, 5V, GND, GND, VIN) -->
+    <rect x="242" y="384" width="124" height="22" rx="2" fill="#181818"/>
+    <text x="242" y="378" font-size="9" font-weight="700" fill="#ffffff">CN6 (Power)</text>
+
+    <!-- 3V3 -->
+    <circle cx="272" cy="395" r="5.5" fill="#d62828" stroke="#ffffff" stroke-width="1.8"/>
+    <text x="272" y="366" font-size="9.5" font-weight="700" text-anchor="middle" font-family="Consolas, Menlo, monospace" fill="#ffd8d8">3V3</text>
+
+    <!-- GND -->
+    <circle cx="314" cy="395" r="5.5" fill="#222222" stroke="#ffffff" stroke-width="1.8"/>
+    <text x="314" y="366" font-size="9.5" font-weight="700" text-anchor="middle" font-family="Consolas, Menlo, monospace" fill="#ffffff">GND</text>
+
+    <!-- Decorative power pins -->
+    <circle cx="254" cy="395" r="2.5" fill="#666666"/>
+    <circle cx="293" cy="395" r="2.5" fill="#666666"/>
+    <circle cx="336" cy="395" r="2.5" fill="#666666"/>
+    <circle cx="354" cy="395" r="2.5" fill="#666666"/>
+  </g>
+
+  <!-- ==================== GY-521 (MPU-6050) BREAKOUT ==================== -->
+  <g id="gy521">
+    <rect x="650" y="136" width="236" height="260" rx="8" fill="#1557a8" stroke="#0d3b75" stroke-width="2"/>
+    <circle cx="864" cy="158" r="6" fill="#ffffff" stroke="#d4af37" stroke-width="2.5"/>
+    <circle cx="864" cy="374" r="6" fill="#ffffff" stroke="#d4af37" stroke-width="2.5"/>
+
+    <rect x="748" y="232" width="54" height="54" rx="2" fill="#1e1e1e" stroke="#555555" stroke-width="1.5"/>
+    <circle cx="756" cy="240" r="2.5" fill="#888888"/>
+    <text x="775" y="262" font-size="8" font-weight="600" text-anchor="middle" font-family="Consolas, Menlo, monospace" fill="#e0e0e0">MPU6050</text>
+
+    <!-- Axis arrows -->
+    <line x1="775" y1="196" x2="775" y2="166" stroke="#ffffff" stroke-width="1.5"/>
+    <polygon points="775,160 771,168 779,168" fill="#ffffff"/>
+    <text x="782" y="170" font-size="9" font-weight="700" fill="#ffffff">Y</text>
+    <line x1="775" y1="196" x2="805" y2="196" stroke="#ffffff" stroke-width="1.5"/>
+    <polygon points="811,196 803,192 803,200" fill="#ffffff"/>
+    <text x="815" y="200" font-size="9" font-weight="700" fill="#ffffff">X</text>
+
+    <rect x="752" y="306" width="20" height="10" rx="1" fill="#222" stroke="#bbb" stroke-width="0.8"/>
+    <rect x="778" y="306" width="20" height="10" rx="1" fill="#222" stroke="#bbb" stroke-width="0.8"/>
+    <text x="775" y="332" font-size="8.5" text-anchor="middle" fill="#cfe2ff">On-board 4.7k pull-ups</text>
+
+    <text x="775" y="378" font-size="13" font-weight="700" text-anchor="middle" fill="#ffffff">GY-521 (MPU-6050)</text>
+
+    <g font-family="Consolas, Menlo, monospace" font-size="11" font-weight="700">
+      <circle cx="670" cy="170" r="6" fill="#d4af37" stroke="#ffffff" stroke-width="1.5"/>
+      <circle cx="670" cy="170" r="2.5" fill="#1557a8"/>
+      <text x="684" y="174" fill="#ffd8d8">VCC</text>
+
+      <circle cx="670" cy="200" r="6" fill="#d4af37" stroke="#ffffff" stroke-width="1.5"/>
+      <circle cx="670" cy="200" r="2.5" fill="#1557a8"/>
+      <text x="684" y="204" fill="#ffffff">GND</text>
+
+      <circle cx="670" cy="230" r="6" fill="#d4af37" stroke="#ffffff" stroke-width="1.5"/>
+      <circle cx="670" cy="230" r="2.5" fill="#1557a8"/>
+      <text x="684" y="234" fill="#fff3bf">SCL</text>
+
+      <circle cx="670" cy="260" r="6" fill="#d4af37" stroke="#ffffff" stroke-width="1.5"/>
+      <circle cx="670" cy="260" r="2.5" fill="#1557a8"/>
+      <text x="684" y="264" fill="#d0ebff">SDA</text>
+
+      <circle cx="670" cy="290" r="5" fill="#b0a060" stroke="#7a9cc6" stroke-width="1"/>
+      <text x="684" y="294" fill="#a5c4eb" font-weight="400">XDA</text>
+
+      <circle cx="670" cy="320" r="5" fill="#b0a060" stroke="#7a9cc6" stroke-width="1"/>
+      <text x="684" y="324" fill="#a5c4eb" font-weight="400">XCL</text>
+
+      <circle cx="670" cy="350" r="5" fill="#b0a060" stroke="#7a9cc6" stroke-width="1"/>
+      <text x="684" y="354" fill="#a5c4eb" font-weight="400">AD0 (open = 0x68)</text>
+
+      <circle cx="670" cy="380" r="5" fill="#b0a060" stroke="#7a9cc6" stroke-width="1"/>
+      <text x="684" y="384" fill="#a5c4eb" font-weight="400">INT</text>
+    </g>
+  </g>
+
+  <!-- ==================== WIRES ==================== -->
+  <g fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <!-- D15 (PB8 / SCL) -> SCL (amber) -->
+    <path d="M 258 111 L 258 84 L 460 84 L 460 230 L 664 230" stroke="#e09f00"/>
+    <!-- D14 (PB9 / SDA) -> SDA (blue) -->
+    <path d="M 288 111 L 288 94 L 434 94 L 434 260 L 664 260" stroke="#1d6fd6"/>
+    <!-- 3V3 -> VCC (red) -->
+    <path d="M 272 401 L 272 440 L 536 440 L 536 170 L 664 170" stroke="#d62828"/>
+    <!-- GND -> GND (black) -->
+    <path d="M 314 401 L 314 428 L 502 428 L 502 200 L 664 200" stroke="#222222"/>
+  </g>
+
+  <!-- Wire labels -->
+  <g font-size="11" font-weight="600" font-family="Consolas, Menlo, monospace">
+    <rect x="546" y="156" width="94" height="18" rx="3" fill="#fff5f5" stroke="#d62828" stroke-width="1"/>
+    <text x="593" y="169" text-anchor="middle" fill="#b01c1c">3V3 &#x2192; VCC</text>
+
+    <rect x="546" y="186" width="94" height="18" rx="3" fill="#f1f3f5" stroke="#222222" stroke-width="1"/>
+    <text x="593" y="199" text-anchor="middle" fill="#222222">GND &#x2192; GND</text>
+
+    <rect x="518" y="218" width="122" height="18" rx="3" fill="#fff9db" stroke="#e09f00" stroke-width="1"/>
+    <text x="579" y="231" text-anchor="middle" fill="#9c6b00">D15(PB8) &#x2192; SCL</text>
+
+    <rect x="518" y="248" width="122" height="18" rx="3" fill="#e7f5ff" stroke="#1d6fd6" stroke-width="1"/>
+    <text x="579" y="261" text-anchor="middle" fill="#1352a3">D14(PB9) &#x2192; SDA</text>
+  </g>
+
+  <!-- Notes box -->
+  <rect x="40" y="454" width="880" height="52" rx="6" fill="#f8f9fa" stroke="#dee2e6" stroke-width="1"/>
+  <text x="54" y="473" font-size="11.5" font-weight="600" fill="#212529">Notes</text>
+  <text x="54" y="489" font-size="11" fill="#495057">&#x2022; D15 (PB8) and D14 (PB9) are on the Arduino Uno V3 header on the back of the board. Serial output prints over ST-LINK VCP at 115200 baud.</text>
+</svg>

@@ -17,6 +17,8 @@ in hardware rig files.
 | `Lm75a.stride` | Drop-in alternative driver for an **LM75A** digital temperature sensor (`Temperature`), showing how a rig can swap sensors without changing application code. |
 | `I2cRigSTM32F4Discovery.stride` | Hardware rig for STM32F4DISCOVERY (`STM32F4Discovery`, `stm32.i2c.v1`). Declares both an on-board bus (`AudioI2c` / `AudioDac`, CS43L22 at `0x4A`, lazily inactive) and an external `SensorBus` (`I2C2`) binding `Mpu6050` to `Imu`. |
 | `I2cRigSTM32F746GDiscovery.stride` | Hardware rig for STM32F746G-DISCO (`STM32F746GDiscovery`, `stm32.i2c.v2`). Declares `SensorBus` on the Arduino header (`I2C1`, `D15`/`D14`) binding `Mpu6050` to `Imu`. |
+| `I2cRigArduinoUno.stride` | Hardware rig for Arduino Uno (`ArduinoUno`, `avr.twi.v1`). Declares `SensorBus` on `Twi0` (`A5`/`A4`) binding `Mpu6050` to `Imu`. |
+| `wiring-stm32f4-discovery.svg`, `wiring-stm32f746g-discovery.svg`, `wiring-arduino-uno.svg` | Wiring diagrams connecting the GY-521 (MPU-6050) breakout to each board. |
 
 ## External peripheral
 
@@ -43,12 +45,24 @@ temperature breakout board:
 Each rig maps `Imu` onto that board's I2C bus. Wire VCC to **3.3 V** and GND to
 GND (leaving `AD0` unconnected or tied to `GND` selects `0x68`).
 
-| Signal | STM32F4DISCOVERY (`I2C2`, 400 kHz) | STM32F746G-DISCO (`I2C1`, 400 kHz) | GY-521 (MPU-6050) Pin |
-|---|---|---|---|
-| `SCL` | `PB10` (P1 header) | `D15` (`PB8`, Arduino header) | `SCL` |
-| `SDA` | `PB11` (P1 header) | `D14` (`PB9`, Arduino header) | `SDA` |
-| Power | `3V` | `3V3` | `VCC` |
-| Ground | `GND` | `GND` | `GND` |
+| Signal | STM32F4DISCOVERY (`I2C2`, 400 kHz) | STM32F746G-DISCO (`I2C1`, 400 kHz) | Arduino Uno (`Twi0`, 400 kHz) | GY-521 (MPU-6050) Pin |
+|---|---|---|---|---|
+| `SCL` | `PB10` (P1 header) | `D15` (`PB8`, Arduino header) | `A5` (`PC5`, or `SCL`) | `SCL` |
+| `SDA` | `PB11` (P1 header) | `D14` (`PB9`, Arduino header) | `A4` (`PC4`, or `SDA`) | `SDA` |
+| Power | `3V` | `3V3` | `5V` (GY-521 on-board 3.3V LDO) | `VCC` |
+| Ground | `GND` | `GND` | `GND` | `GND` |
+
+### STM32F4DISCOVERY
+
+![Wiring on STM32F4DISCOVERY](wiring-stm32f4-discovery.svg)
+
+### STM32F746G-DISCO
+
+![Wiring on STM32F746G-DISCO](wiring-stm32f746g-discovery.svg)
+
+### Arduino Uno
+
+![Wiring on Arduino Uno](wiring-arduino-uno.svg)
 
 The serial output prints on the board's ST-LINK USB serial port at 115200 baud:
 
@@ -82,9 +96,11 @@ Select the target board with `-D Board::<Variant>` (`F4Disco` is the default):
 ```sh
 stride build PortableI2c.stride                     # STM32F4DISCOVERY (.bin / .hex / .elf)
 stride build PortableI2c.stride -D Board::F746Disco # STM32F746G-DISCO (.bin / .hex / .elf)
+stride build PortableI2c.stride -D Board::Uno       # Arduino Uno (.hex / .elf)
 
 stride flash PortableI2c.stride                     # Flash STM32F4DISCOVERY via ST-Link (OpenOCD)
 stride flash PortableI2c.stride -D Board::F746Disco # Flash STM32F746G-DISCO via ST-Link (OpenOCD)
+stride flash PortableI2c.stride -D Board::Uno --port=COM3 # Flash Arduino Uno via serial
 ```
 
 ## What the compiler does with it

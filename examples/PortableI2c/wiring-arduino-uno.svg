@@ -1,0 +1,162 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="520" viewBox="0 0 960 520" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <title>PortableI2c wiring: Arduino Uno + GY-521 (MPU-6050)</title>
+  <rect width="960" height="520" fill="#ffffff"/>
+
+  <!-- Header -->
+  <text x="36" y="36" font-size="20" font-weight="600" fill="#1b1b1b">PortableI2c wiring: Arduino Uno + GY-521 (MPU-6050)</text>
+  <text x="36" y="58" font-size="13" fill="#555555">TWI0 (SensorBus, 400 kHz, avr.twi.v1): A5 (PC5) = SCL, A4 (PC4) = SDA, 5V (or 3V3) power, GND. Address 0x68.</text>
+
+  <!-- ==================== ARDUINO UNO BOARD ==================== -->
+  <g id="arduino-uno">
+    <!-- Teal PCB (matching PortableBlink) -->
+    <rect x="44" y="114" width="352" height="274" rx="10" fill="#127a8a" stroke="#0b4f5a" stroke-width="2"/>
+    <!-- Mounting holes -->
+    <circle cx="64" cy="134" r="5" fill="#ffffff" stroke="#c9b25f" stroke-width="2.5"/>
+    <circle cx="376" cy="152" r="5" fill="#ffffff" stroke="#c9b25f" stroke-width="2.5"/>
+    <circle cx="64" cy="368" r="5" fill="#ffffff" stroke="#c9b25f" stroke-width="2.5"/>
+    <circle cx="376" cy="368" r="5" fill="#ffffff" stroke="#c9b25f" stroke-width="2.5"/>
+
+    <!-- USB-B connector -->
+    <rect x="20" y="158" width="84" height="58" rx="3" fill="#c9cdd2" stroke="#7c838b" stroke-width="1.5"/>
+    <rect x="34" y="170" width="44" height="34" rx="2" fill="#9aa1a8"/>
+    <text x="56" y="191" font-size="9" font-weight="600" text-anchor="middle" fill="#333333">USB</text>
+
+    <!-- Barrel jack -->
+    <rect x="26" y="302" width="76" height="48" rx="3" fill="#1c1c1c"/>
+    <circle cx="44" cy="326" r="5" fill="#3a3a3a"/>
+
+    <!-- Reset button -->
+    <rect x="78" y="130" width="26" height="26" rx="2" fill="#d9d9d9" stroke="#888" stroke-width="1"/>
+    <circle cx="91" cy="143" r="6" fill="#b33030"/>
+
+    <!-- ATmega328P DIP -->
+    <rect x="176" y="280" width="194" height="42" rx="2" fill="#1e1e1e"/>
+    <circle cx="183" cy="301" r="3" fill="#444444"/>
+    <text x="273" y="305" font-size="10.5" text-anchor="middle" font-family="Consolas, Menlo, monospace" fill="#c0c0c0">ATmega328P</text>
+
+    <!-- Board title -->
+    <text x="220" y="232" font-size="14" font-weight="700" text-anchor="middle" fill="#ffffff">ARDUINO UNO</text>
+    <text x="220" y="249" font-size="9.5" text-anchor="middle" fill="#ccebf0">16 MHz &#x2022; TWI0 (I2C)</text>
+
+    <!-- Top digital header (decorative; SCL/SDA also mirrored on pins 1-2) -->
+    <rect x="140" y="120" width="244" height="16" rx="2" fill="#181818"/>
+    <text x="150" y="148" font-size="7.5" fill="#ccebf0" font-family="Consolas, Menlo, monospace">SCL SDA</text>
+    <text x="366" y="148" font-size="7.5" text-anchor="end" fill="#ccebf0" font-family="Consolas, Menlo, monospace">DIGITAL (13..0)</text>
+
+    <!-- Bottom Power header (IOREF, RESET, 3V3, 5V, GND, GND, VIN) -->
+    <rect x="148" y="366" width="114" height="18" rx="2" fill="#181818"/>
+    <!-- 5V -->
+    <circle cx="204" cy="375" r="5.5" fill="#d62828" stroke="#ffffff" stroke-width="1.8"/>
+    <text x="204" y="356" font-size="9.5" font-weight="700" text-anchor="middle" font-family="Consolas, Menlo, monospace" fill="#ffd8d8">5V</text>
+    <!-- GND -->
+    <circle cx="234" cy="375" r="5.5" fill="#222222" stroke="#ffffff" stroke-width="1.8"/>
+    <text x="234" y="356" font-size="9.5" font-weight="700" text-anchor="middle" font-family="Consolas, Menlo, monospace" fill="#ffffff">GND</text>
+    <!-- Decorative power pins -->
+    <circle cx="160" cy="375" r="2.5" fill="#666666"/>
+    <circle cx="174" cy="375" r="2.5" fill="#666666"/>
+    <circle cx="188" cy="375" r="2.5" fill="#666666"/>
+    <circle cx="250" cy="375" r="2.5" fill="#666666"/>
+
+    <!-- Bottom Analog header (A0..A5) -->
+    <rect x="274" y="366" width="110" height="18" rx="2" fill="#181818"/>
+    <circle cx="286" cy="375" r="2.5" fill="#666666"/>
+    <circle cx="300" cy="375" r="2.5" fill="#666666"/>
+    <circle cx="314" cy="375" r="2.5" fill="#666666"/>
+    <circle cx="328" cy="375" r="2.5" fill="#666666"/>
+
+    <!-- A4 (SDA) -->
+    <circle cx="346" cy="375" r="5.5" fill="#1d6fd6" stroke="#ffffff" stroke-width="1.8"/>
+    <text x="346" y="356" font-size="9.5" font-weight="700" text-anchor="middle" font-family="Consolas, Menlo, monospace" fill="#d0ebff">A4</text>
+
+    <!-- A5 (SCL) -->
+    <circle cx="370" cy="375" r="5.5" fill="#e09f00" stroke="#ffffff" stroke-width="1.8"/>
+    <text x="370" y="356" font-size="9.5" font-weight="700" text-anchor="middle" font-family="Consolas, Menlo, monospace" fill="#fff3bf">A5</text>
+  </g>
+
+  <!-- ==================== GY-521 (MPU-6050) BREAKOUT ==================== -->
+  <g id="gy521">
+    <rect x="650" y="130" width="236" height="260" rx="8" fill="#1557a8" stroke="#0d3b75" stroke-width="2"/>
+    <circle cx="864" cy="152" r="6" fill="#ffffff" stroke="#d4af37" stroke-width="2.5"/>
+    <circle cx="864" cy="368" r="6" fill="#ffffff" stroke="#d4af37" stroke-width="2.5"/>
+
+    <rect x="748" y="226" width="54" height="54" rx="2" fill="#1e1e1e" stroke="#555555" stroke-width="1.5"/>
+    <circle cx="756" cy="234" r="2.5" fill="#888888"/>
+    <text x="775" y="256" font-size="8" font-weight="600" text-anchor="middle" font-family="Consolas, Menlo, monospace" fill="#e0e0e0">MPU6050</text>
+
+    <!-- Axis arrows -->
+    <line x1="775" y1="190" x2="775" y2="160" stroke="#ffffff" stroke-width="1.5"/>
+    <polygon points="775,154 771,162 779,162" fill="#ffffff"/>
+    <text x="782" y="164" font-size="9" font-weight="700" fill="#ffffff">Y</text>
+    <line x1="775" y1="190" x2="805" y2="190" stroke="#ffffff" stroke-width="1.5"/>
+    <polygon points="811,190 803,186 803,194" fill="#ffffff"/>
+    <text x="815" y="194" font-size="9" font-weight="700" fill="#ffffff">X</text>
+
+    <rect x="752" y="300" width="20" height="10" rx="1" fill="#222" stroke="#bbb" stroke-width="0.8"/>
+    <rect x="778" y="300" width="20" height="10" rx="1" fill="#222" stroke="#bbb" stroke-width="0.8"/>
+    <text x="775" y="326" font-size="8.5" text-anchor="middle" fill="#cfe2ff">On-board 3.3V LDO + pull-ups</text>
+
+    <text x="775" y="372" font-size="13" font-weight="700" text-anchor="middle" fill="#ffffff">GY-521 (MPU-6050)</text>
+
+    <g font-family="Consolas, Menlo, monospace" font-size="11" font-weight="700">
+      <circle cx="670" cy="164" r="6" fill="#d4af37" stroke="#ffffff" stroke-width="1.5"/>
+      <circle cx="670" cy="164" r="2.5" fill="#1557a8"/>
+      <text x="684" y="168" fill="#ffd8d8">VCC</text>
+
+      <circle cx="670" cy="194" r="6" fill="#d4af37" stroke="#ffffff" stroke-width="1.5"/>
+      <circle cx="670" cy="194" r="2.5" fill="#1557a8"/>
+      <text x="684" y="198" fill="#ffffff">GND</text>
+
+      <circle cx="670" cy="224" r="6" fill="#d4af37" stroke="#ffffff" stroke-width="1.5"/>
+      <circle cx="670" cy="224" r="2.5" fill="#1557a8"/>
+      <text x="684" y="228" fill="#fff3bf">SCL</text>
+
+      <circle cx="670" cy="254" r="6" fill="#d4af37" stroke="#ffffff" stroke-width="1.5"/>
+      <circle cx="670" cy="254" r="2.5" fill="#1557a8"/>
+      <text x="684" y="258" fill="#d0ebff">SDA</text>
+
+      <circle cx="670" cy="284" r="5" fill="#b0a060" stroke="#7a9cc6" stroke-width="1"/>
+      <text x="684" y="288" fill="#a5c4eb" font-weight="400">XDA</text>
+
+      <circle cx="670" cy="314" r="5" fill="#b0a060" stroke="#7a9cc6" stroke-width="1"/>
+      <text x="684" y="318" fill="#a5c4eb" font-weight="400">XCL</text>
+
+      <circle cx="670" cy="344" r="5" fill="#b0a060" stroke="#7a9cc6" stroke-width="1"/>
+      <text x="684" y="348" fill="#a5c4eb" font-weight="400">AD0 (open = 0x68)</text>
+
+      <circle cx="670" cy="374" r="5" fill="#b0a060" stroke="#7a9cc6" stroke-width="1"/>
+      <text x="684" y="378" fill="#a5c4eb" font-weight="400">INT</text>
+    </g>
+  </g>
+
+  <!-- ==================== WIRES ==================== -->
+  <g fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <!-- 5V -> VCC (red) -->
+    <path d="M 204 381 L 204 438 L 456 438 L 456 164 L 664 164" stroke="#d62828"/>
+    <!-- GND -> GND (black) -->
+    <path d="M 234 381 L 234 426 L 486 426 L 486 194 L 664 194" stroke="#222222"/>
+    <!-- A5 (SCL) -> SCL (amber) -->
+    <path d="M 370 381 L 370 402 L 516 402 L 516 224 L 664 224" stroke="#e09f00"/>
+    <!-- A4 (SDA) -> SDA (blue) -->
+    <path d="M 346 381 L 346 414 L 546 414 L 546 254 L 664 254" stroke="#1d6fd6"/>
+  </g>
+
+  <!-- Wire labels -->
+  <g font-size="11" font-weight="600" font-family="Consolas, Menlo, monospace">
+    <rect x="546" y="150" width="96" height="18" rx="3" fill="#fff5f5" stroke="#d62828" stroke-width="1"/>
+    <text x="594" y="163" text-anchor="middle" fill="#b01c1c">5V &#x2192; VCC</text>
+
+    <rect x="546" y="180" width="96" height="18" rx="3" fill="#f1f3f5" stroke="#222222" stroke-width="1"/>
+    <text x="594" y="193" text-anchor="middle" fill="#222222">GND &#x2192; GND</text>
+
+    <rect x="546" y="210" width="96" height="18" rx="3" fill="#fff9db" stroke="#e09f00" stroke-width="1"/>
+    <text x="594" y="223" text-anchor="middle" fill="#9c6b00">A5 &#x2192; SCL</text>
+
+    <rect x="556" y="242" width="88" height="18" rx="3" fill="#e7f5ff" stroke="#1d6fd6" stroke-width="1"/>
+    <text x="600" y="255" text-anchor="middle" fill="#1352a3">A4 &#x2192; SDA</text>
+  </g>
+
+  <!-- Notes box -->
+  <rect x="44" y="454" width="872" height="52" rx="6" fill="#f8f9fa" stroke="#dee2e6" stroke-width="1"/>
+  <text x="58" y="473" font-size="11.5" font-weight="600" fill="#212529">Notes</text>
+  <text x="58" y="489" font-size="11" fill="#495057">&#x2022; GY-521 includes an on-board 3.3V regulator (accepts 5V on VCC) and 4.7k pull-ups. Uno R3 also duplicates SCL/SDA next to AREF.</text>
+</svg>

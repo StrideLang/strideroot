@@ -1,0 +1,180 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="520" viewBox="0 0 960 520" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <title>PortableI2c wiring: STM32F4DISCOVERY + GY-521 (MPU-6050)</title>
+  <rect width="960" height="520" fill="#ffffff"/>
+
+  <!-- Header -->
+  <text x="36" y="36" font-size="20" font-weight="600" fill="#1b1b1b">PortableI2c wiring: STM32F4DISCOVERY + GY-521 (MPU-6050)</text>
+  <text x="36" y="58" font-size="13" fill="#555555">I2C2 (SensorBus, 400 kHz, stm32.i2c.v1): PB10 = SCL, PB11 = SDA on header P1, 3V power, GND. Address 0x68 (AD0 = GND / open).</text>
+
+  <!-- ==================== STM32F4DISCOVERY BOARD ==================== -->
+  <g id="stm32f4-board">
+    <!-- PCB -->
+    <rect x="44" y="88" width="290" height="390" rx="10" fill="#1b7a43" stroke="#0f4f2a" stroke-width="2"/>
+    <!-- Mounting holes -->
+    <circle cx="62" cy="106" r="5" fill="#ffffff" stroke="#c9b25f" stroke-width="2.5"/>
+    <circle cx="316" cy="106" r="5" fill="#ffffff" stroke="#c9b25f" stroke-width="2.5"/>
+    <circle cx="62" cy="460" r="5" fill="#ffffff" stroke="#c9b25f" stroke-width="2.5"/>
+    <circle cx="316" cy="460" r="5" fill="#ffffff" stroke="#c9b25f" stroke-width="2.5"/>
+
+    <!-- ST-LINK Mini-USB connector (top center) -->
+    <rect x="155" y="76" width="68" height="28" rx="3" fill="#c9cdd2" stroke="#7c838b" stroke-width="1.5"/>
+    <text x="189" y="94" font-size="9" font-weight="600" text-anchor="middle" fill="#333333">ST-LINK USB</text>
+
+    <!-- ST-LINK divider line -->
+    <line x1="56" y1="154" x2="322" y2="154" stroke="#9be0b5" stroke-width="1" stroke-dasharray="4 3"/>
+    <text x="189" y="132" font-size="10" font-weight="600" text-anchor="middle" fill="#d9f5e4">ST-LINK/V2</text>
+
+    <!-- Main MCU (STM32F407VG LQFP100) -->
+    <rect x="144" y="210" width="90" height="90" rx="3" fill="#1e1e1e" stroke="#444444" stroke-width="1.5"/>
+    <circle cx="155" cy="221" r="3" fill="#555555"/>
+    <text x="189" y="252" font-size="10" font-weight="600" text-anchor="middle" font-family="Consolas, Menlo, monospace" fill="#e0e0e0">STM32F407VG</text>
+    <text x="189" y="268" font-size="8.5" text-anchor="middle" font-family="Consolas, Menlo, monospace" fill="#9aa8a0">Cortex-M4 168MHz</text>
+
+    <!-- 4-LED compass -->
+    <circle cx="189" cy="330" r="5" fill="#f59f00" stroke="#7a4e00" stroke-width="1"/>
+    <circle cx="171" cy="348" r="5" fill="#2fb344" stroke="#155724" stroke-width="1"/>
+    <circle cx="207" cy="348" r="5" fill="#e03131" stroke="#7a1515" stroke-width="1"/>
+    <circle cx="189" cy="366" r="5" fill="#1c7ed6" stroke="#0c3c6b" stroke-width="1"/>
+
+    <!-- User (blue) & Reset (black) buttons -->
+    <rect x="136" y="388" width="26" height="26" rx="4" fill="#d9d9d9" stroke="#777" stroke-width="1"/>
+    <circle cx="149" cy="401" r="7" fill="#1d6fd6"/>
+    <text x="149" y="426" font-size="8" text-anchor="middle" fill="#d9f5e4">USER</text>
+    <rect x="216" y="388" width="26" height="26" rx="4" fill="#d9d9d9" stroke="#777" stroke-width="1"/>
+    <circle cx="229" cy="401" r="7" fill="#2b2b2b"/>
+    <text x="229" y="426" font-size="8" text-anchor="middle" fill="#d9f5e4">RESET</text>
+
+    <!-- Board title -->
+    <text x="189" y="454" font-size="12" font-weight="700" text-anchor="middle" fill="#ffffff">STM32F4DISCOVERY</text>
+
+    <!-- Header P2 (left side, decorative) -->
+    <rect x="58" y="176" width="22" height="252" rx="2" fill="#181818"/>
+    <text x="69" y="170" font-size="9" font-weight="700" text-anchor="middle" fill="#ffffff">P2</text>
+
+    <!-- Header P1 (right side — where 3V, GND, PB10, PB11 live) -->
+    <rect x="296" y="176" width="24" height="252" rx="2" fill="#181818"/>
+    <text x="308" y="170" font-size="9" font-weight="700" text-anchor="middle" fill="#ffffff">P1</text>
+
+    <!-- Highlighted P1 pins -->
+    <!-- GND (top of P1) -->
+    <circle cx="308" cy="196" r="5.5" fill="#222222" stroke="#ffffff" stroke-width="1.8"/>
+    <text x="290" y="200" font-size="10" font-weight="700" text-anchor="end" font-family="Consolas, Menlo, monospace" fill="#ffffff">GND</text>
+
+    <!-- 3V (near top of P1) -->
+    <circle cx="308" cy="232" r="5.5" fill="#d62828" stroke="#ffffff" stroke-width="1.8"/>
+    <text x="290" y="236" font-size="10" font-weight="700" text-anchor="end" font-family="Consolas, Menlo, monospace" fill="#ffd8d8">3V</text>
+
+    <!-- PB10 (I2C2 SCL) -->
+    <circle cx="308" cy="316" r="5.5" fill="#e09f00" stroke="#ffffff" stroke-width="1.8"/>
+    <text x="290" y="320" font-size="10" font-weight="700" text-anchor="end" font-family="Consolas, Menlo, monospace" fill="#fff3bf">PB10 (SCL)</text>
+
+    <!-- PB11 (I2C2 SDA) -->
+    <circle cx="308" cy="352" r="5.5" fill="#1d6fd6" stroke="#ffffff" stroke-width="1.8"/>
+    <text x="290" y="356" font-size="10" font-weight="700" text-anchor="end" font-family="Consolas, Menlo, monospace" fill="#d0ebff">PB11 (SDA)</text>
+
+    <!-- Decorative unhighlighted header pins on P1 -->
+    <circle cx="308" cy="268" r="2.5" fill="#666666"/>
+    <circle cx="308" cy="292" r="2.5" fill="#666666"/>
+    <circle cx="308" cy="384" r="2.5" fill="#666666"/>
+    <circle cx="308" cy="408" r="2.5" fill="#666666"/>
+  </g>
+
+  <!-- ==================== GY-521 (MPU-6050) BREAKOUT ==================== -->
+  <g id="gy521">
+    <!-- Blue PCB -->
+    <rect x="650" y="150" width="236" height="260" rx="8" fill="#1557a8" stroke="#0d3b75" stroke-width="2"/>
+    <!-- Mounting holes -->
+    <circle cx="864" cy="172" r="6" fill="#ffffff" stroke="#d4af37" stroke-width="2.5"/>
+    <circle cx="864" cy="388" r="6" fill="#ffffff" stroke="#d4af37" stroke-width="2.5"/>
+
+    <!-- MPU-6050 QFN-24 chip -->
+    <rect x="748" y="246" width="54" height="54" rx="2" fill="#1e1e1e" stroke="#555555" stroke-width="1.5"/>
+    <circle cx="756" cy="254" r="2.5" fill="#888888"/>
+    <text x="775" y="276" font-size="8" font-weight="600" text-anchor="middle" font-family="Consolas, Menlo, monospace" fill="#e0e0e0">MPU6050</text>
+
+    <!-- Axis arrows silkscreen -->
+    <line x1="775" y1="210" x2="775" y2="180" stroke="#ffffff" stroke-width="1.5"/>
+    <polygon points="775,174 771,182 779,182" fill="#ffffff"/>
+    <text x="782" y="184" font-size="9" font-weight="700" fill="#ffffff">Y</text>
+    <line x1="775" y1="210" x2="805" y2="210" stroke="#ffffff" stroke-width="1.5"/>
+    <polygon points="811,210 803,206 803,214" fill="#ffffff"/>
+    <text x="815" y="214" font-size="9" font-weight="700" fill="#ffffff">X</text>
+
+    <!-- On-board pull-up resistors & 3.3V LDO note -->
+    <rect x="752" y="320" width="20" height="10" rx="1" fill="#222" stroke="#bbb" stroke-width="0.8"/>
+    <rect x="778" y="320" width="20" height="10" rx="1" fill="#222" stroke="#bbb" stroke-width="0.8"/>
+    <text x="775" y="346" font-size="8.5" text-anchor="middle" fill="#cfe2ff">On-board 4.7k pull-ups</text>
+
+    <!-- Title -->
+    <text x="775" y="392" font-size="13" font-weight="700" text-anchor="middle" fill="#ffffff">GY-521 (MPU-6050)</text>
+
+    <!-- 8-pin header on left edge -->
+    <g font-family="Consolas, Menlo, monospace" font-size="11" font-weight="700">
+      <!-- VCC -->
+      <circle cx="670" cy="184" r="6" fill="#d4af37" stroke="#ffffff" stroke-width="1.5"/>
+      <circle cx="670" cy="184" r="2.5" fill="#1557a8"/>
+      <text x="684" y="188" fill="#ffd8d8">VCC</text>
+
+      <!-- GND -->
+      <circle cx="670" cy="214" r="6" fill="#d4af37" stroke="#ffffff" stroke-width="1.5"/>
+      <circle cx="670" cy="214" r="2.5" fill="#1557a8"/>
+      <text x="684" y="218" fill="#ffffff">GND</text>
+
+      <!-- SCL -->
+      <circle cx="670" cy="244" r="6" fill="#d4af37" stroke="#ffffff" stroke-width="1.5"/>
+      <circle cx="670" cy="244" r="2.5" fill="#1557a8"/>
+      <text x="684" y="248" fill="#fff3bf">SCL</text>
+
+      <!-- SDA -->
+      <circle cx="670" cy="274" r="6" fill="#d4af37" stroke="#ffffff" stroke-width="1.5"/>
+      <circle cx="670" cy="274" r="2.5" fill="#1557a8"/>
+      <text x="684" y="278" fill="#d0ebff">SDA</text>
+
+      <!-- XDA, XCL, AD0, INT (unconnected) -->
+      <circle cx="670" cy="304" r="5" fill="#b0a060" stroke="#7a9cc6" stroke-width="1"/>
+      <text x="684" y="308" fill="#a5c4eb" font-weight="400">XDA</text>
+
+      <circle cx="670" cy="334" r="5" fill="#b0a060" stroke="#7a9cc6" stroke-width="1"/>
+      <text x="684" y="338" fill="#a5c4eb" font-weight="400">XCL</text>
+
+      <circle cx="670" cy="364" r="5" fill="#b0a060" stroke="#7a9cc6" stroke-width="1"/>
+      <text x="684" y="368" fill="#a5c4eb" font-weight="400">AD0 (open = 0x68)</text>
+
+      <circle cx="670" cy="394" r="5" fill="#b0a060" stroke="#7a9cc6" stroke-width="1"/>
+      <text x="684" y="398" fill="#a5c4eb" font-weight="400">INT</text>
+    </g>
+  </g>
+
+  <!-- ==================== WIRES ==================== -->
+  <g fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <!-- 3V -> VCC (red) -->
+    <path d="M 314 232 L 430 232 L 430 184 L 664 184" stroke="#d62828"/>
+    <!-- GND -> GND (black) -->
+    <path d="M 314 196 L 470 196 L 470 214 L 664 214" stroke="#222222"/>
+    <!-- PB10 (SCL) -> SCL (amber) -->
+    <path d="M 314 316 L 510 316 L 510 244 L 664 244" stroke="#e09f00"/>
+    <!-- PB11 (SDA) -> SDA (blue) -->
+    <path d="M 314 352 L 550 352 L 550 274 L 664 274" stroke="#1d6fd6"/>
+  </g>
+
+  <!-- Wire labels -->
+  <g font-size="11" font-weight="600" font-family="Consolas, Menlo, monospace">
+    <rect x="478" y="168" width="96" height="18" rx="3" fill="#fff5f5" stroke="#d62828" stroke-width="1"/>
+    <text x="526" y="181" text-anchor="middle" fill="#b01c1c">3V &#x2192; VCC</text>
+
+    <rect x="478" y="202" width="96" height="18" rx="3" fill="#f1f3f5" stroke="#222222" stroke-width="1"/>
+    <text x="526" y="215" text-anchor="middle" fill="#222222">GND &#x2192; GND</text>
+
+    <rect x="520" y="232" width="112" height="18" rx="3" fill="#fff9db" stroke="#e09f00" stroke-width="1"/>
+    <text x="576" y="245" text-anchor="middle" fill="#9c6b00">PB10 &#x2192; SCL</text>
+
+    <rect x="520" y="262" width="112" height="18" rx="3" fill="#e7f5ff" stroke="#1d6fd6" stroke-width="1"/>
+    <text x="576" y="275" text-anchor="middle" fill="#1352a3">PB11 &#x2192; SDA</text>
+  </g>
+
+  <!-- Notes box -->
+  <rect x="372" y="432" width="544" height="58" rx="6" fill="#f8f9fa" stroke="#dee2e6" stroke-width="1"/>
+  <text x="386" y="452" font-size="11.5" font-weight="600" fill="#212529">Notes</text>
+  <text x="386" y="468" font-size="11" fill="#495057">&#x2022; GY-521 has built-in pull-up resistors (pullUps: I2c::ExternalPullUp). Leave AD0 open or wire to GND for 0x68.</text>
+  <text x="386" y="483" font-size="11" fill="#495057">&#x2022; Serial output prints at 115200 baud over the ST-LINK USB port (PD8/PD9 USART3).</text>
+</svg>

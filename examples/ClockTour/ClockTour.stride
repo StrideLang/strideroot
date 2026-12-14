@@ -15,11 +15,21 @@
 # The output is on the ST-LINK's USB serial port at 115200 baud.
 #
 
-use STM32F7 version 1.0 on ClockRig
+feature Setup {
+    variants: [Regular, Quiet]
+    default: Regular
+}
+
+# @force(Setup::Quiet)
+
+@with(Setup::Regular) use STM32F7 version 1.0 on ClockRig
+@with(Setup::Quiet) use STM32F7 version 1.0 on ClockRigQuiet
+
+@with(Setup::Regular) import ClockRig
+@with(Setup::Quiet) import ClockRigQuiet as ClockRig
 
 import DigitalIO
 import Strings
-import ClockRig
 
 switch Blink { default: off domain: PlatformLoopDomain }
 string Clocks { maxSize: 64 domain: PlatformLoopDomain }
@@ -42,7 +52,7 @@ Blink >> DigitalIO::Led(pin: ClockRig::Status);
 # clock is twice APB1 because APB1 is divided. A reload value for a 1 kHz
 # tick follows from it, and stays right when the rig changes the clocks.
 [ "TIM2 counts {} Hz: reload {} for 1 kHz", PlatformClocks::Apb1Timers,
-  PlatformClocks::Apb1Timers / 1000 - 1 ]
+    PlatformClocks::Apb1Timers / 1000 - 1 ]
     >> Format() >> Timers;
 
 Clocks >> PrintLn();
@@ -50,3 +60,4 @@ Buses >> PrintLn();
 Timers >> PrintLn();
 
 1 >> Sleep(domain: PlatformLoopDomain);
+

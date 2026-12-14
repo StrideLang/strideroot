@@ -1,0 +1,56 @@
+#
+# I2cRigArduinoUno: PortableI2c wired to an Arduino Uno (ATmega328P, avr.twi.v1).
+#
+#   SensorBus -- hardware TWI0 (A5=SCL/PC5, A4=SDA/PC4, 400 kHz) wired to an
+#                MPU-6050 IMU (GY-521, 0x68)
+#
+
+package I2cRigArduinoUno
+
+import I2c
+import Mpu6050
+import ArduinoUno
+
+hardwareBoard I2cRigArduinoUno {
+    overlays: ArduinoUno
+    buses: [
+        i2cPort SensorBus {
+            controller: Twi0
+            scl: A5
+            sda: A4
+            speed: 400000
+            pullUps: I2c::ExternalPullUp
+        }
+    ]
+}
+
+# External MPU-6050 (GY-521) 6-axis IMU breakout (AD0=GND -> 0x68).
+i2cDevice Imu {
+    port: SensorBus
+    address: 0x68
+    maxSpeed: 400000
+}
+
+module ReadTemperature {
+    ports: [
+        mainOutputPort OutputPort { name: "output" entity: Output }
+    ]
+    entities: [
+        signal Output { type: Real domain: OutputPort.domain default: 0.0 }
+    ]
+    streams: [
+        Mpu6050::Temperature(device: Imu) >> Output;
+    ]
+}
+
+module ReadAccelZ {
+    ports: [
+        mainOutputPort OutputPort { name: "output" entity: Output }
+    ]
+    entities: [
+        signal Output { type: Real domain: OutputPort.domain default: 0.0 }
+    ]
+    streams: [
+        Mpu6050::AccelZ(device: Imu) >> Output;
+    ]
+}

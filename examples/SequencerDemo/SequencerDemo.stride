@@ -79,10 +79,17 @@ sequencer MidiSeq {
         MidiSeq.params[0] >> LastNote;
         MidiSeq.params[1] >> LastVelocity;
         MidiSeq.params >> CombineNote() >> NoteSum;
-        [ "event {} -> note={} vel={} burst={}", MidiSeq.index, MidiSeq.params[0], MidiSeq.params[1], MidiSeq.burstCount ] >> Format() >> Line;
+        [
+            "event {} -> note={} vel={} burst={}",
+            MidiSeq.index,
+            MidiSeq.params[0] , MidiSeq.params[1], MidiSeq.burstCount ]
+            >> Format()
+            >> Line;
         Line >> PrintLn();
-        @with(!Board::Desktop) LedState >> Not() >> LedState;
-        @with(!Board::Desktop) LedState >> DigitalIO::Led(pin: SeqRig::Status);
+        @with(!Board::Desktop) {
+            LedState >> Not() >> LedState;
+            LedState >> DigitalIO::Led(pin: SeqRig::Status);
+        }
     ]
 }
 

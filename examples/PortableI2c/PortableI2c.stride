@@ -12,17 +12,22 @@
 #
 
 feature Board {
-    variants: [F4Disco, F746Disco]
-    default: F4Disco
+    variants: [F4Disco, F746Disco, Uno]
+    default: F746Disco
 }
+
+# Use @force to override the default board selection
+@force(Board::F746Disco)
 
 @with(Board::F4Disco)   use STM32F4 version 1.0 on I2cRigSTM32F4Discovery
 @with(Board::F746Disco) use STM32F7 version 1.0 on I2cRigSTM32F746GDiscovery
+@with(Board::Uno)       use AVR version 1.0 on I2cRigArduinoUno
 
 import Status
 import Strings
 @with(Board::F4Disco)   import I2cRigSTM32F4Discovery as I2cRig
 @with(Board::F746Disco) import I2cRigSTM32F746GDiscovery as I2cRig
+@with(Board::Uno)       import I2cRigArduinoUno as I2cRig
 
 signal TempC { type: Real default: 0.0 domain: PlatformLoopDomain }
 signal AzG { type: Real default: 0.0 domain: PlatformLoopDomain }
@@ -37,3 +42,4 @@ PlatformLoopDomain.status >> ErrBits;
 Line >> PrintLn();
 
 1.0 >> Sleep(domain: PlatformLoopDomain);
+

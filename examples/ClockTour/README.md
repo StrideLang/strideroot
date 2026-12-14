@@ -61,12 +61,10 @@ APB1 54000000 Hz, APB2 108000000 Hz
 TIM2 counts 108000000 Hz: reload 107999 for 1 kHz
 ```
 
-To run at 144 MHz, change the two lines of `ClockTour.stride` that name the
-rig:
+To run at 144 MHz, uncomment the line:
 
 ```
-use STM32F7 version 1.0 on ClockRigQuiet
-import ClockRigQuiet as ClockRig
+@force(Setup::Quiet)
 ```
 
 ## Try
