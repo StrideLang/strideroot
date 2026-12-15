@@ -69,7 +69,7 @@ module BandLimitedSaw {
         }
     ]
     streams: [
-        Phase + (Frequency / OutputPort.rate) >> Phase;
+        Phase.previous + (Frequency / OutputPort.rate) >> Phase;
         [Phase, 1.0] >> GreaterOrEqual() >> CorrectPhase();
         (Phase * 2.0) - 1.0 >> Osc;
         # Differentiated parabolic wave (DPW): differentiating the squared naive
@@ -79,7 +79,7 @@ module BandLimitedSaw {
         Osc * Osc >> Square;
         [Frequency, 0.000001] >> Max() >> SafeFrequency;
         OutputPort.rate / (4.0 * SafeFrequency) >> Scale;
-        (Square - History) * Scale >> Output;
+        (Square - History.previous) * Scale >> Output;
         Square >> History;
     ]
     meta: "Band-limited sawtooth generator (differentiated parabolic wave, DPW): Saw(frequency: 220.0) >> Out. Output in [-1, 1). The frequency is in Hz and is converted against the rate of the output."

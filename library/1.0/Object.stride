@@ -17,7 +17,11 @@ type _Typed {
 	properties: [
 		typeProperty TypeProperty {
 			name: "type"
-			allowedTypes: constrainedEntity { allowed: [_NumericTypes, _MemberAccess, _NoneLiteral] } # typeClass provided by the framework, or a port attribute (e.g. InputPort.type)
+			allowedTypes: constrainedEntity { allowed: [
+					_NumericTypes,
+					_MemberAccess,
+					_NoneLiteral
+			] } # typeClass provided by the framework, or a port attribute (e.g. InputPort.type)
 			default: none # Resolved from stream connections, otherwise the first member of _NumericTypes
 			required: off
 		}
@@ -55,12 +59,40 @@ type _Resetable {
 	]
 }
 
+type _Stateful {
+	typeName: "_stateful"
+	properties: [
+		typeProperty Persistent {
+			name: "persistent"
+			allowedTypes: _SwitchLiteral
+			default: off
+			required: off
+			meta: "Keep this entity's value across ticks in module state even when not referenced via .previous."
+		},
+		typeProperty Previous {
+			name: "previous"
+			allowedTypes: _NoneLiteral
+			default: none
+			required: off
+			writeable: off
+			meta: "Read this entity's value from the previous tick. Must appear before any write to the entity in the same container."
+		}
+	]
+}
+
 type _Rated {
 	typeName: "rated"
 	properties: [
 		typeProperty Rate {
 			name: "rate"
-			allowedTypes: constrainedEntity { allowed: [_IntLiteral, _RealLiteral, _Constant, _Entity, _PortProperty, _NoneLiteral] }
+			allowedTypes: constrainedEntity { allowed: [
+					_IntLiteral,
+					_RealLiteral,
+					_Constant,
+					_Entity,
+					_PortProperty,
+					_NoneLiteral
+			] }
 			default: none
 			required: off
 		}
@@ -89,6 +121,12 @@ type _DomainMember {
 	inherits: [_Base]
 }
 
+type _DomainProcessor {
+	typeName: "domainProcessor"
+	inherits: [_Base]
+	meta: "A domain processor is prepended to a domain and gets ticked automatically"
+}
+
 # _CodeGenerator is declared once, in CodeGenerators.stride.
 
 type _Base {
@@ -109,3 +147,4 @@ type _Base {
 	]
 	inherits: []
 }
+

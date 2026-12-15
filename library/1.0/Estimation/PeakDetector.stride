@@ -73,17 +73,17 @@ module Detector {
         Input >> X0;
 
         # Peak detection: X1 is greater than X2 (rising) and greater than X0 (falling)
-        [X1, X2] >> Greater() >> Rising;
-        [X1, X0] >> Greater() >> Falling;
+        [X1.previous, X2.previous] >> Greater() >> Rising;
+        [X1.previous, X0] >> Greater() >> Falling;
         [Rising, Falling] >> And() >> PeakShape;
 
         # Amplitude condition
-        [X1, Threshold] >> GreaterOrEqual() >> AboveThreshold;
+        [X1.previous, Threshold] >> GreaterOrEqual() >> AboveThreshold;
         [PeakShape, AboveThreshold] >> And() >> IsPeak;
         IsPeak >> Output;
 
         # Shift sample history
-        X1 >> X2;
+        X1.previous >> X2;
         X0 >> X1;
     ]
     meta: "Real-time local maximum detector with a switch output: Input >> PeakDetector::Detector(threshold: 0.5) >> Peak."

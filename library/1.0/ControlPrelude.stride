@@ -29,7 +29,7 @@ module OnChange {
         }
     ]
     streams: [
-        [Input, Prev] >> NotEqual() >> Output;
+        [Input, Prev.previous] >> NotEqual() >> Output;
         Input >> Prev;
     ]
     meta: "Detects changes in a signal: outputs on when Input differs from previous tick: Input >> OnChange() >> Trigger."
@@ -66,7 +66,7 @@ module RisingEdge {
         }
     ]
     streams: [
-        Prev >> Not() >> NotPrev;
+        Prev.previous >> Not() >> NotPrev;
         [Input, NotPrev] >> And() >> Output;
         Input >> Prev;
     ]
@@ -105,7 +105,7 @@ module FallingEdge {
     ]
     streams: [
         Input >> Not() >> NotIn;
-        [NotIn, Prev] >> And() >> Output;
+        [NotIn, Prev.previous] >> And() >> Output;
         Input >> Prev;
     ]
     meta: "Detects falling edge (on -> off): Input >> FallingEdge() >> Trigger."
@@ -151,7 +151,7 @@ module Latch {
         }
     ]
     streams: [
-        [Trigger, Input, Held] >> __Select() >> Held;
+        [Trigger, Input, Held.previous] >> __Select() >> Held;
         Held >> Output;
     ]
     meta: "Track and hold (level-sensitive sample and hold): tracks Input continuously while trigger is on and holds the last value when trigger goes off: Input >> Latch(trigger: Gate) >> Output."
@@ -215,7 +215,7 @@ module Smooth {
         [Time, 0.000001] >> Max() >> SafeTime;
         -1.0 / (SafeTime * OutputPort.rate) >> Exponent;
         Exponent >> Exp() >> Coeff;
-        (Input * (1.0 - Coeff)) + (Prev * Coeff) >> Output;
+        (Input * (1.0 - Coeff)) + (Prev.previous * Coeff) >> Output;
         Output >> Prev;
     ]
     meta: "Exponential (one-pole low-pass) smoothing of Input with a time constant in seconds: Input >> Smooth(time: 0.05) >> Output. The time is converted with the rate of the output, so it is independent of the sample rate. Type must be a floating point type."

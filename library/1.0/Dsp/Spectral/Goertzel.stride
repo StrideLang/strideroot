@@ -73,13 +73,13 @@ module Detector {
         2.0 * CosOmega >> Coeff;
 
         # Goertzel 2nd-order difference equation: s[n] = x[n] + 2*cos(w)*s[n-1] - s[n-2]
-        Input + (Coeff * S1) - S2 >> S0;
+        Input + (Coeff * S1.previous) - S2.previous >> S0;
 
         # Power estimate: P = s1^2 + s2^2 - 2*cos(w)*s1*s2
-        (S1 * S1) + (S2 * S2) - (Coeff * S1 * S2) >> Power;
+        (S1.previous * S1.previous) + (S2.previous * S2.previous) - (Coeff * S1.previous * S2.previous) >> Power;
 
         # State updates
-        S1 >> S2;
+        S1.previous >> S2;
         S0 >> S1;
     ]
     meta: "Goertzel single-frequency power detector: AudioIn >> Goertzel::Detector(frequency: 440.0) >> TonePower. The frequency is in Hz and is converted against the rate of the output (the sample rate). Type must be floating point."

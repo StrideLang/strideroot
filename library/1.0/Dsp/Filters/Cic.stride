@@ -58,14 +58,14 @@ module Decimator2 {
     ]
     streams: [
         # Integrator chain
-        I1 + Input >> I1;
-        I2 + I1 >> I2;
+        I1.previous + Input >> I1;
+        I2.previous + I1 >> I2;
 
         # Comb differentiator chain (differential delay M = 1)
-        I2 - C1Delay >> C1Diff;
+        I2 - C1Delay.previous >> C1Diff;
         I2 >> C1Delay;
 
-        C1Diff - C2Delay >> Output;
+        C1Diff - C2Delay.previous >> Output;
         C1Diff >> C2Delay;
     ]
     meta: "2nd-order multiplierless Cascaded Integrator-Comb (CIC) filter: HighRateIn >> Cic::Decimator2() >> Out."

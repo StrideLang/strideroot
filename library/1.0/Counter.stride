@@ -44,15 +44,22 @@ module Counter {
         trigger Reset {
             domain: OutputPort.domain
         },
+        signal Count {
+            default: 0
+            type: OutputPort.type
+            domain: OutputPort.domain
+            reset: Reset
+        },
         signal Output {
             default: 0
             domain: OutputPort.domain
-            reset: Reset
         }
     ]
     streams: [
-        Output + Increment >> Output;
-        [Output, StopValue] >> Greater() >> reaction { StartValue >> Output; };
+        Count.previous + Increment >> Count;
+        [Count, StopValue] >> Greater() >> reaction { StartValue >> Count; };
+        Count >> Output;
+
     ]    
     meta: "A discrete step counter that increments per tick and rolls over to startValue upon exceeding stopValue."
 }

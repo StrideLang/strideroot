@@ -112,10 +112,10 @@ module Follower {
         1.0 - ReleasePole >> ReleaseCoeff;
 
         Input >> Abs() >> Rectified;
-        [Rectified, Env] >> Greater() >> IsAttack;
+        [Rectified, Env.previous] >> Greater() >> IsAttack;
         [IsAttack, AttackCoeff, ReleaseCoeff] >> __Select() >> Coeff;
         # Env is read before it is written, so it keeps its value between ticks
-        Env + (Coeff * (Rectified - Env)) >> Env;
+        Env.previous + (Coeff * (Rectified - Env.previous)) >> Env;
         Env >> Output;
     ]
     meta: "Peak envelope follower with attack and release times in seconds: AudioIn >> EnvelopeFollower::Follower(attack: 0.01 release: 0.1) >> Envelope. Times are converted against the rate of the output, so the behaviour does not depend on the sample rate."

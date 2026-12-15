@@ -71,7 +71,7 @@ module Hysteresis {
         # next state = TurnOn or (State and not TurnOff). State is read before it is
         # written, so it keeps its value between ticks. If low >= high, TurnOn wins.
         TurnOff >> Not() >> KeepOn;
-        [State, KeepOn] >> And() >> Held;
+        [State.previous, KeepOn] >> And() >> Held;
         [TurnOn, Held] >> Or() >> State;
         State >> Output;
     ]

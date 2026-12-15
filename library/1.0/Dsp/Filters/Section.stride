@@ -60,8 +60,8 @@ module Section {
 		# S1 and S2 are read before they are written, so they keep their value
 		# from one tick to the next. The order of the streams matters: S1 is
 		# updated with the previous S2, before S2 is updated.
-		(Coeffs[0] * Input) + S1 >> Output;
-		(Coeffs[1] * Input) - (Coeffs[3] * Output) + S2 >> S1;
+		(Coeffs[0] * Input) + S1.previous >> Output;
+		(Coeffs[1] * Input) - (Coeffs[3] * Output) + S2.previous >> S1;
 		(Coeffs[2] * Input) - (Coeffs[4] * Output) >> S2;
 	]
 	meta: "Second-order IIR section with explicit normalised coefficients: Input >> Section(coefficients: Coeffs) >> Output. With the default coefficients [1, 0, 0, 0, 0] the section passes the input unchanged. The data type must be floating point."

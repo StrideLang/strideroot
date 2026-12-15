@@ -80,13 +80,13 @@ module Line {
     ]
     streams: [
         # Write incoming sample to ring buffer
-        Input >> DelayTable[WriteIndex];
+        Input >> DelayTable[WriteIndex.previous];
 
         # Convert the delay from seconds to samples against the rate of the output
         DelayTime * OutputPort.rate >> DelaySamples;
 
         # Calculate fractional read position
-        WriteIndex - DelaySamples >> ReadPos;
+        WriteIndex.previous - DelaySamples >> ReadPos;
         ReadPos >> Wrap(min: 0.0 max: 4096.0) >> ReadPos;
         ReadPos >> Floor() >> ReadIndex;
         ReadPos - ReadIndex >> Frac;
@@ -98,7 +98,7 @@ module Line {
         (SampleA * (1.0 - Frac)) + (SampleB * Frac) >> Output;
 
         # Advance write pointer
-        WriteIndex + 1 >> Wrap(min: 0 max: 4096) >> WriteIndex;
+        WriteIndex.previous + 1 >> Wrap(min: 0 max: 4096) >> WriteIndex;
     ]
     meta: "Ring-buffer fractional delay line with linear interpolation: AudioIn >> FractionalDelay::Line(delay: 0.0025) >> DelayedOut. The delay is in seconds, converted against the rate of the output, up to 4096 samples (4096 / rate seconds)."
 }

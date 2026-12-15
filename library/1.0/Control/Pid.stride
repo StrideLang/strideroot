@@ -115,12 +115,12 @@ module Pid {
 
         # Integral term with anti-windup clamping. The integral accumulates
         # error * ki * dt, where dt = 1 / rate of the output.
-        ITerm + ((Error * Ki) / OutputPort.rate) >> ITermCandidate;
+        ITerm.previous + ((Error * Ki) / OutputPort.rate) >> ITermCandidate;
         ITermCandidate >> Clamp(min: MinLimit max: MaxLimit) >> ITermClamped;
         ITermClamped >> ITerm;
 
         # Derivative term: (error - previous error) / dt * kd
-        ((Error - PrevError) * Kd) * OutputPort.rate >> DTerm;
+        ((Error - PrevError.previous) * Kd) * OutputPort.rate >> DTerm;
         Error >> PrevError;
 
         # Summation and output saturation clamping

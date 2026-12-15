@@ -53,7 +53,7 @@ module ClassicAccumulatorModule {
         }
     ]
     streams: [
-        Total + Input >> Total;
+        Total.previous + Input >> Total;
         Total >> Output;
     ]
 }
@@ -99,7 +99,7 @@ module Input >> CompactScaleModule(factor: signal Factor { default: 2.0 type: Re
                 type: Real
                 reset: Reset
             }
-            Total + Input >> Total;
+            Total.previous + Input >> Total;
             Total >> Output;
         ]
     }

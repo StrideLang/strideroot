@@ -74,9 +74,9 @@ module SlewRateLimiter {
         # Rates are per second: the largest change in one tick is rate / tick rate
         MaxUp / OutputPort.rate >> StepUp;
         MaxDown / OutputPort.rate >> StepDown;
-        Input - Prev >> Delta;
+        Input - Prev.previous >> Delta;
         Delta >> Clamp(min: -StepDown max: StepUp) >> ClampedDelta;
-        Prev + ClampedDelta >> Output;
+        Prev.previous + ClampedDelta >> Output;
         Output >> Prev;
     ]
     constraints: [

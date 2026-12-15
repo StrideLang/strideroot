@@ -69,14 +69,14 @@ module Fir7 {
         Input >> X0;
 
         # Halfband impulse response taps: h = [-0.03125, 0, 0.28125, 0.5, 0.28125, 0, -0.03125]
-        (0.5 * X3) + (0.28125 * (X2 + X4)) - (0.03125 * (X0 + X6)) >> Output;
+        (0.5 * X3.previous) + (0.28125 * (X2.previous + X4.previous)) - (0.03125 * (X0 + X6.previous)) >> Output;
 
         # Delay chain shift
-        X5 >> X6;
-        X4 >> X5;
-        X3 >> X4;
-        X2 >> X3;
-        X1 >> X2;
+        X5.previous >> X6;
+        X4.previous >> X5;
+        X3.previous >> X4;
+        X2.previous >> X3;
+        X1.previous >> X2;
         X0 >> X1;
     ]
     meta: "Efficient 7-tap halfband FIR filter with 50% zero-tap reduction: AudioIn >> Halfband::Fir7() >> Out."

@@ -46,6 +46,10 @@ module Debounce {
             type: Real
             domain: OutputPort.domain
         },
+        switch State {
+            domain: OutputPort.domain
+            default: off
+        },
         switch Output {
             domain: OutputPort.domain
             rate: OutputPort.rate
@@ -65,10 +69,10 @@ module Debounce {
         # Count consecutive ticks in which the input differs from the output.
         # Count and Output are read before they are written, so they keep their
         # value between ticks.
-        [Input, Output] >> Xor() >> IsDifferent;
-        [IsDifferent, Count + 1.0, 0.0] >> __Select() >> CountNext;
+        [Input, State.previous] >> Xor() >> IsDifferent;
+        [IsDifferent, Count.previous + 1.0, 0.0] >> __Select() >> CountNext;
         [CountNext, SamplesNeeded] >> GreaterOrEqual() >> Accept;
-        [Accept, Input, Output] >> __Select() >> Output;
+        [Accept, Input, State.previous] >> __Select() >> State >> Output;
         [Accept, 0.0, CountNext] >> __Select() >> Count;
     ]
     meta: "Suppresses mechanical switch bounce: RawButton >> Debounce(time: 0.01) >> CleanButton. The output follows the input once it has been different for the given time in seconds, converted against the rate of the output."
@@ -281,7 +285,7 @@ module ComplementaryFilter {
         # follows from the crossover time: alpha = tau / (tau + dt)
         1.0 / AnglePort.rate >> Dt;
         TimeConstant / (TimeConstant + Dt) >> Alpha;
-        PrevAngle + (GyroRate * Dt) >> GyroIntegrated;
+        PrevAngle.previous + (GyroRate * Dt) >> GyroIntegrated;
         (GyroIntegrated * Alpha) + (AccelAngle * (1.0 - Alpha)) >> OutputAngle;
         OutputAngle >> PrevAngle;
     ]

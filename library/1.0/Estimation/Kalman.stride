@@ -100,8 +100,8 @@ module Filter {
     ]
     streams: [
         # The state starts from initialX and initialP on the first sample
-        Started >> Select(whenOn: X whenOff: InitialX) >> X;
-        Started >> Select(whenOn: P whenOff: InitialP) >> P;
+        Started.previous >> Select(whenOn: X.previous whenOff: InitialX) >> X;
+        Started.previous >> Select(whenOn: P.previous whenOff: InitialP) >> P;
         on >> Started;
 
         # Prediction step: the covariance grows by q * dt, with dt = 1 / rate

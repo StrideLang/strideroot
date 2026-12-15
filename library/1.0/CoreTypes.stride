@@ -3,7 +3,15 @@ type _Constant {
 	properties: [
 		typeProperty Value {
 			name: "value"
-			allowedTypes: constrainedEntity { allowed: [_StringLiteral, _IntLiteral, _RealLiteral, _SwitchLiteral, _Constant, _ResourceType, _NoneLiteral] }
+			allowedTypes: constrainedEntity { allowed: [
+					_StringLiteral,
+					_IntLiteral,
+					_RealLiteral,
+					_SwitchLiteral,
+					_Constant,
+					_ResourceType,
+					_NoneLiteral
+			] }
 			default: none
 			required: off
 		}
@@ -13,7 +21,6 @@ type _Constant {
 	meta: "Holds a constant value. Without a value it is written once, by the first stream that writes it (a table filled at setup), and needs a type."
 }
 
-# TODO: Default to switch should be MasterReset
 type _Switch {
 	typeName: "switch"
 	properties: [
@@ -24,7 +31,7 @@ type _Switch {
 			required: off
 		}
 	]
-	inherits: [_Streamable, _Rated, _DomainMember, _Resetable]
+	inherits: [_Streamable, _Rated, _DomainMember, _Resetable, _Stateful]
 	meta: "Boolean state entity (on or off, default off)."
 }
 
@@ -52,7 +59,7 @@ type _Signal {
 			required: off
 		}
 	]
-	inherits: [_Streamable, _Rated, _Typed, _DomainMember, _Resetable]
+	inherits: [_Streamable, _Rated, _Typed, _DomainMember, _Resetable, _Stateful]
 	meta: "Numeric streamable entity holding a value of the declared type."
 }
 
@@ -154,7 +161,6 @@ type _Buffer {
 	meta: "Fixed-capacity buffer with optional framing (frameSize, hop) and ready trigger."
 }
 
-
 type _String {
 	typeName: "string"
 	properties: [
@@ -175,18 +181,18 @@ type _String {
 	]
 	meta: "Strings of variable length up to maxSize bytes, stored in place. Not rated, so reactive."
 
-	inherits: [_Streamable, _DomainMember, _Resetable]
+	inherits: [_Streamable, _DomainMember, _Resetable, _Stateful]
 }
 
 type _StreamType {
 	typeName: "_stream"
 	properties: [
-#		typeProperty Value {
-#			name: "value"
-#			allowedTypes: _Any
-#			default: none
-#			required: off
-#		}
+		#		typeProperty Value {
+		#			name: "value"
+		#			allowedTypes: _Any
+		#			default: none
+		#			required: off
+		#		}
 	]
 }
 
@@ -202,34 +208,67 @@ type _IteratorType {
 		},
 		typeProperty Offset {
 			name: "offset"
-			allowedTypes: constrainedEntity { allowed: [_IntLiteral, _Signal, _Constant, _MemberAccess, _NoneLiteral] }
+			allowedTypes: constrainedEntity { allowed: [
+					_IntLiteral,
+					_Signal,
+					_Constant,
+					_MemberAccess,
+					_NoneLiteral
+			] }
 			default: 0
 			required: off
 			meta: "Starting element offset in target entity"
 		},
 		typeProperty Stride {
 			name: "stride"
-			allowedTypes: constrainedEntity { allowed: [_IntLiteral, _Signal, _Constant, _MemberAccess, _NoneLiteral] }
+			allowedTypes: constrainedEntity { allowed: [
+					_IntLiteral,
+					_Signal,
+					_Constant,
+					_MemberAccess,
+					_NoneLiteral
+			] }
 			default: 1
 			required: off
 			meta: "Element step stride in target entity"
 		},
 		typeProperty Default {
 			name: "default"
-			allowedTypes: constrainedEntity { allowed: [_IntLiteral, _RealLiteral, _Signal, _Constant, _MemberAccess, _NoneLiteral] }
+			allowedTypes: constrainedEntity { allowed: [
+					_IntLiteral,
+					_RealLiteral,
+					_Signal,
+					_Constant,
+					_MemberAccess,
+					_NoneLiteral
+			] }
 			default: 0
 			required: off
 			meta: "Starting value for index iterator"
 		},
 		typeProperty Increment {
 			name: "increment"
-			allowedTypes: constrainedEntity { allowed: [_IntLiteral, _RealLiteral, _Signal, _Constant, _MemberAccess, _NoneLiteral] }
+			allowedTypes: constrainedEntity { allowed: [
+					_IntLiteral,
+					_RealLiteral,
+					_Signal,
+					_Constant,
+					_MemberAccess,
+					_NoneLiteral
+			] }
 			default: 1
 			required: off
 		},
 		typeProperty Limit {
 			name: "limit"
-			allowedTypes: constrainedEntity { allowed: [_IntLiteral, _RealLiteral, _Signal, _Constant, _MemberAccess, _NoneLiteral] }
+			allowedTypes: constrainedEntity { allowed: [
+					_IntLiteral,
+					_RealLiteral,
+					_Signal,
+					_Constant,
+					_MemberAccess,
+					_NoneLiteral
+			] }
 			default: none
 			required: off
 			meta: "stop before reaching this value"
@@ -265,35 +304,70 @@ type _SequenceType {
 	properties: [
 		typeProperty From {
 			name: "from"
-			allowedTypes: constrainedEntity { allowed: [_IntLiteral, _RealLiteral, _Signal, _Constant, _MemberAccess, _NoneLiteral] }
+			allowedTypes: constrainedEntity { allowed: [
+					_IntLiteral,
+					_RealLiteral,
+					_Signal,
+					_Constant,
+					_MemberAccess,
+					_NoneLiteral
+			] }
 			default: 0
 			required: off
 			meta: "Starting value for sequence"
 		},
 		typeProperty Default {
 			name: "default"
-			allowedTypes: constrainedEntity { allowed: [_IntLiteral, _RealLiteral, _Signal, _Constant, _MemberAccess, _NoneLiteral] }
+			allowedTypes: constrainedEntity { allowed: [
+					_IntLiteral,
+					_RealLiteral,
+					_Signal,
+					_Constant,
+					_MemberAccess,
+					_NoneLiteral
+			] }
 			default: 0
 			required: off
 			meta: "Starting value for sequence (alias for from)"
 		},
 		typeProperty Step {
 			name: "step"
-			allowedTypes: constrainedEntity { allowed: [_IntLiteral, _RealLiteral, _Signal, _Constant, _MemberAccess, _NoneLiteral] }
+			allowedTypes: constrainedEntity { allowed: [
+					_IntLiteral,
+					_RealLiteral,
+					_Signal,
+					_Constant,
+					_MemberAccess,
+					_NoneLiteral
+			] }
 			default: 1
 			required: off
 			meta: "Step increment per iteration"
 		},
 		typeProperty Increment {
 			name: "increment"
-			allowedTypes: constrainedEntity { allowed: [_IntLiteral, _RealLiteral, _Signal, _Constant, _MemberAccess, _NoneLiteral] }
+			allowedTypes: constrainedEntity { allowed: [
+					_IntLiteral,
+					_RealLiteral,
+					_Signal,
+					_Constant,
+					_MemberAccess,
+					_NoneLiteral
+			] }
 			default: 1
 			required: off
 			meta: "Step increment per iteration (alias for step)"
 		},
 		typeProperty Limit {
 			name: "limit"
-			allowedTypes: constrainedEntity { allowed: [_IntLiteral, _RealLiteral, _Signal, _Constant, _MemberAccess, _NoneLiteral] }
+			allowedTypes: constrainedEntity { allowed: [
+					_IntLiteral,
+					_RealLiteral,
+					_Signal,
+					_Constant,
+					_MemberAccess,
+					_NoneLiteral
+			] }
 			required: on
 			meta: "Stop before reaching this value"
 		},
@@ -328,3 +402,4 @@ type _GroupType {
 	]
 	meta: "Groups signals for block processing. Guarantees that all signals are processed together."
 }
+
