@@ -2,7 +2,7 @@
 # domain (PlatformAudioDomain), and only then is the audio driver (RtAudio)
 # built into it:
 #
-#   Oscillator(frequency: 440) * 0.2 >> [AudioOut(channel: 0), AudioOut(channel: 1)];
+#   Oscillator(frequency: 440) * 0.2 >> [AudioOut[0], AudioOut[1]];
 #
 # Audio runs in blocks of _AudioBlockSize frames. The driver hands each block
 # to the audio block domain (PlatformAudioBlockDomain), whose process runs the
@@ -18,66 +18,34 @@
 # They need the audio device (_AudioDevice), which only these two domains
 # hold, so they cannot be used from another domain.
 
-platformModule _AudioWrite {
+platformEntity _AudioOut {
+    typeName: "_audioOut"
     inputs: [Int, Real]
     outputs: []
     processing: "@__stride_audio_out"
     resources: [_AudioDevice]
+    domain: DesktopAudioDomain
     inherits: [_Signal]
+    meta: "Output channels of the audio device for the current frame"
 }
 
-platformModule _AudioRead {
+platformEntity _AudioIn {
+    typeName: "_audioIn"
     inputs: [Int]
     outputs: [Real]
     processing: "@__stride_audio_in"
     resources: [_AudioDevice]
+    domain: DesktopAudioDomain
     inherits: [_Signal]
+    meta: "Input channels of the audio device for the current frame"
 }
 
-module AudioOut {
-    ports: [
-        mainInputPort InputPort {
-            name: "input"
-            entity: Input
-            meta: "The channel's sample, from -1 to 1"
-        },
-        propertyInputPort ChannelPort {
-            name: "channel"
-            entity: Channel
-            meta: "Output channel, from 0"
-        }
-    ]
-    entities: [
-        signal Input { domain: InputPort.domain default: 0.0 },
-        signal Channel { type: Int domain: InputPort.domain default: 0 }
-    ]
-    streams: [
-        [Channel, Input] >> _AudioWrite();
-    ]
-    meta: "Writes a sample to an output channel of the audio device each frame"
+_audioOut AudioOut[_AudioNumOutputChannels] {
+    domain: DesktopAudioDomain
 }
 
-module AudioIn {
-    ports: [
-        mainOutputPort OutputPort {
-            name: "output"
-            entity: Output
-            meta: "The channel's sample, from -1 to 1"
-        },
-        propertyInputPort ChannelPort {
-            name: "channel"
-            entity: Channel
-            meta: "Input channel, from 0"
-        }
-    ]
-    entities: [
-        signal Output { domain: OutputPort.domain default: 0.0 },
-        signal Channel { type: Int domain: OutputPort.domain default: 0 }
-    ]
-    streams: [
-        Channel >> _AudioRead() >> Output;
-    ]
-    meta: "Reads a sample from an input channel of the audio device each frame"
+_audioIn AudioIn[_AudioNumInputChannels] {
+    domain: DesktopAudioDomain
 }
 
 platformModule AudioBlockRead {

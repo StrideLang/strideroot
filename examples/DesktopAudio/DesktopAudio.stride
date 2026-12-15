@@ -21,8 +21,8 @@ signal Sample { type: Real default: 0.0 domain: PlatformAudioDomain }
 Phase + 440.0 / 48000.0 >> Phase;
 Phase * 6.283185307 >> Sin() >> Wave;
 Wave * 0.2 >> Sample;
-Sample >> AudioOut(channel: 0);
-Sample >> AudioOut(channel: 1);
+Sample >> AudioOut[0];
+Sample >> AudioOut[1];
 
 # ---- Audio, per block: the audio block domain runs once per block of
 # _AudioBlockSize (64) frames, before the block's frames
