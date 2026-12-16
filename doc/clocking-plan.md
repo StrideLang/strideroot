@@ -622,6 +622,12 @@ files" describes. It is `stride devicegen` rather than a separate
   The generated file is the hand-written one plus the header and the
   family's `registerDescription`: every field came out as it was typed, so
   the tree, the operations and the emitted start-up are unchanged.
+- **STM32F4 and STM32G0:** `STM32F4xx` (53 fields), `STM32F407VG` (3, its
+  ADC2, ADC3 and DAC clock gates) and `STM32G0xx` (61) are generated too.
+  Every field came out as it was typed. The F4's VOS bit stays typed,
+  since the SVD lacks it, and the G0's PLLN gives `width: 7` over the
+  SVD's 8. Their errata moved from the chips to the families, which the
+  chips inherit.
 - **Tests:** `RegisterGen.*`: fields from a made-up SVD (split fields
   included), what the source gives winning, errors that name the device,
   line, node and field, the output's folder and line endings, and every
@@ -629,9 +635,12 @@ files" describes. It is `stride devicegen` rather than a separate
 
 **Left:**
 
-- **More families:** STM32G0 (its PLLN erratum is the first `width:`
-  override), STM32F4 and the AVRs. ATDF names need a convention for fuse
-  fields (`FUSE.LOW.CKSEL`), which `vendorField` doesn't have yet.
+- **The AVRs:** ATDF names need a convention for fuse fields
+  (`FUSE.LOW.CKSEL`), which `vendorField` doesn't have yet.
+- **Errata per file:** a chip inherits its family's errata even when it
+  names another vendor file. A chip whose own file is right there would
+  have the erratum reported as not needed. No stock chip does so far; an
+  erratum could name the file it is about.
 - **Base addresses:** peripheral and port addresses (`RCC @ 0x40023800`)
   are still typed; they could name the SVD's peripheral the same way.
 - **Masks built from several fields:** `alsoSet: 0x0300` (PRFTEN | ARTEN)

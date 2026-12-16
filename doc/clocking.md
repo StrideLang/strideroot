@@ -545,6 +545,10 @@ stride check-registers --file my.svd MyChip
   ]
   ```
 
+  A chip that overlays a family gets the family's errata too, so each is
+  given once, in the family. Repeated in the chip, the second copy would be
+  reported as not needed.
+
 - **`--list`** prints each field with the vendor's name for it ("Hse's
   enableBit, bit 16 of 0x40023800: RCC.CR.HSEON"), which is how to see that
   an enable bit is not a ready bit: both are one bit wide, so only the names
@@ -628,8 +632,18 @@ stride devicegen --check         # write nothing; fail if a file differs
   build never reads sources: `hardware/<family>/sources/` is not a folder
   hardware is looked up in.
 
-Generated so far: the STM32F7 family file, `STM32F7xx` (66 fields from
-`STM32F7x6.svd`). Its chips have no register fields of their own.
+Generated so far:
+
+| File | Fields | From | Given by hand |
+|---|---|---|---|
+| `STM32F7xx` | 66 | STM32F7x6.svd | nothing |
+| `STM32F4xx` | 53 | STM32F407.svd | PWR_CR VOS, which the SVD lacks |
+| `STM32F407VG` | 3 | STM32F407.svd | nothing |
+| `STM32G0xx` | 61 | STM32G0B1.svd | PLLN's `width: 7`; the SVD has 8 |
+
+The other STM32 chip files have no register fields of their own, so they
+stay hand-written.
+
 `RegisterGen.*` tests the generator on a made-up chip, and
 `RegisterGen.StockFilesAreWhatTheirSourcesGenerate` regenerates every stock
 file whose vendor file is in `local/vendor/` and fails on any difference.
@@ -947,6 +961,8 @@ board, and its register writes to equal the old `clock_init()`'s.
     (`clocking-plan.md` stage 8, its first part).
 11. **(done)** `stride devicegen`: device files generated from a source
     that names the vendor's fields, starting with the STM32F7 family
+    (`clocking-plan.md` stage 8).
+12. **(done)** The STM32F4 and STM32G0 families generated the same way
     (`clocking-plan.md` stage 8).
 
 The rest is planned in `clocking-plan.md`:
