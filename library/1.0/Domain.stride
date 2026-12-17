@@ -269,6 +269,14 @@ type _DomainDefinition {
 			default: none
 			required: off
 			meta: "Optional interrupt priority (used by platforms with programmable interrupt priorities such as ARM NVIC or RISC-V PLIC)."
+		},
+		typeProperty Status {
+			name: "status"
+			allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] }
+			default: none
+			required: off
+			public: on
+			meta: "Sticky bitmask of Status codes recorded by runtime calls in this domain (UInt8). Read to inspect, write (e.g. 0 >> RootDomain.status) to clear."
 		}
 	]
 	inherits: [_Base, _Callable]

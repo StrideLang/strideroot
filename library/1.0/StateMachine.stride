@@ -1,5 +1,5 @@
 type _TransitionType {
-    typeName: "transition"
+	typeName: "transition"
 	properties: [
 		typeProperty {
 			name: "trigger"
@@ -17,7 +17,14 @@ type _TransitionType {
 		},
 		typeProperty {
 			name: "guard"
-			allowedTypes: constrainedEntity { allowed: [_Streamable, _List, _IntLiteral, _SwitchLiteral, _NoneLiteral, _Any] }
+			allowedTypes: constrainedEntity { allowed: [
+					_Streamable,
+					_List,
+					_IntLiteral,
+					_SwitchLiteral,
+					_NoneLiteral,
+					_Any
+			] }
 			default: none
 			required: off
 			meta: "Guard signal or variable block required for the transition (or none)."
@@ -43,13 +50,13 @@ type _TransitionType {
 			required: off
 			meta: "The target state for the transition."
 		}
-    ]
-    inherits: [_Base]
+	]
+	inherits: [_Base]
 }
 
 type _StateType {
-    typeName: "state"
-    properties: [
+	typeName: "state"
+	properties: [
 		typeProperty {
 			name: "states"
 			allowedTypes: constrainedList {
@@ -148,6 +155,7 @@ type _StateType {
 			required: off
 			meta: "Valid transitions originating from this state."
 		}
-    ]
-    inherits: [_Base]
+	]
+	inherits: [_DomainProcessor]
 }
+
