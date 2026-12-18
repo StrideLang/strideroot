@@ -277,18 +277,18 @@ void __stride_avr_i2c_init(void) {
   }
 }
 
-void __stride_avr_i2c_write_byte(int16_t device, int16_t byte_val,
-                                 uint8_t *status) {
+// A module with no outputs returns its status (stride_status_t); one with an
+// output returns the output and reports its status through the trailing
+// pointer. That is how the compiler lowers status: on calls.
+uint8_t __stride_avr_i2c_write_byte(int16_t device, int16_t byte_val) {
+  uint8_t status = STRIDE_I2C_STATUS_OK;
   uint8_t addr7 = 0u;
-  const stride_avr_i2c_bus_t *b = lookup_bus(device, &addr7, status);
+  const stride_avr_i2c_bus_t *b = lookup_bus(device, &addr7, &status);
   if (!b) {
-    return;
+    return status;
   }
   uint8_t tx = (uint8_t)(byte_val & 0xFF);
-  uint8_t st = twi_xfer(b, addr7, &tx, 1u, 0, 0u);
-  if (st != STRIDE_I2C_STATUS_OK && status) {
-    *status |= st;
-  }
+  return twi_xfer(b, addr7, &tx, 1u, 0, 0u);
 }
 
 int16_t __stride_avr_i2c_read_byte(int16_t device, uint8_t *status) {
@@ -308,18 +308,16 @@ int16_t __stride_avr_i2c_read_byte(int16_t device, uint8_t *status) {
   return (int16_t)rx;
 }
 
-void __stride_avr_i2c_write_reg8(int16_t device, int16_t reg, int16_t byte_val,
-                                 uint8_t *status) {
+uint8_t __stride_avr_i2c_write_reg8(int16_t device, int16_t reg,
+                                    int16_t byte_val) {
+  uint8_t status = STRIDE_I2C_STATUS_OK;
   uint8_t addr7 = 0u;
-  const stride_avr_i2c_bus_t *b = lookup_bus(device, &addr7, status);
+  const stride_avr_i2c_bus_t *b = lookup_bus(device, &addr7, &status);
   if (!b) {
-    return;
+    return status;
   }
   uint8_t tx[2] = {(uint8_t)(reg & 0xFF), (uint8_t)(byte_val & 0xFF)};
-  uint8_t st = twi_xfer(b, addr7, tx, 2u, 0, 0u);
-  if (st != STRIDE_I2C_STATUS_OK && status) {
-    *status |= st;
-  }
+  return twi_xfer(b, addr7, tx, 2u, 0, 0u);
 }
 
 int16_t __stride_avr_i2c_read_reg8(int16_t device, int16_t reg,

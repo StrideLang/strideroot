@@ -156,12 +156,13 @@ static inline int32_t i2c_handle_addr(int32_t dev) {
   return dev & 0x3FF;
 }
 
-void __stride_stm32_i2c_write_byte(int32_t dev, int32_t byte,
-                                   stride_status_t *status) {
+// A module with no outputs returns its status; one with an output returns the
+// output and reports its status through the trailing pointer. That is how the
+// compiler lowers status: on calls.
+stride_status_t __stride_stm32_i2c_write_byte(int32_t dev, int32_t byte) {
   uint8_t tx[1] = {(uint8_t)(byte & 0xFF)};
-  stride_status_t st = i2c_dispatch(i2c_handle_bus(dev), i2c_handle_addr(dev),
-                                    tx, 1u, (uint8_t *)0, 0u);
-  if (status) *status = st;
+  return i2c_dispatch(i2c_handle_bus(dev), i2c_handle_addr(dev), tx, 1u,
+                      (uint8_t *)0, 0u);
 }
 
 int32_t __stride_stm32_i2c_read_byte(int32_t dev, stride_status_t *status) {
@@ -172,12 +173,11 @@ int32_t __stride_stm32_i2c_read_byte(int32_t dev, stride_status_t *status) {
   return (int32_t)rx[0];
 }
 
-void __stride_stm32_i2c_write_reg8(int32_t dev, int32_t reg, int32_t value,
-                                   stride_status_t *status) {
+stride_status_t __stride_stm32_i2c_write_reg8(int32_t dev, int32_t reg,
+                                              int32_t value) {
   uint8_t tx[2] = {(uint8_t)(reg & 0xFF), (uint8_t)(value & 0xFF)};
-  stride_status_t st = i2c_dispatch(i2c_handle_bus(dev), i2c_handle_addr(dev),
-                                    tx, 2u, (uint8_t *)0, 0u);
-  if (status) *status = st;
+  return i2c_dispatch(i2c_handle_bus(dev), i2c_handle_addr(dev), tx, 2u,
+                      (uint8_t *)0, 0u);
 }
 
 int32_t __stride_stm32_i2c_read_reg8(int32_t dev, int32_t reg,

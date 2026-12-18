@@ -5,16 +5,17 @@
 # lowers `device: <i2cDevice>` into a packed descriptor handle
 # `((busId & 0x1F) << 10) | (address & 0x3FF)`.
 #
-# All modules declare `status: on`, so the compiler passes a trailing
-# `uint8_t *status` pointer and propagates Status::Timeout / Status::IoError /
-# Status::Unavailable into the caller's variable and domain status word.
+# All modules declare `status: on`: the writes return their status, and the
+# reads return their value and take a trailing `uint8_t *status` pointer. The
+# compiler propagates Status::Timeout / Status::IoError / Status::Unavailable
+# into the caller's variable and domain status word.
 #
 
 platformModule __I2cWriteByte {
     inputs: [Int, Int]
     outputs: []
     status: on
-    processing: "__stride_avr_i2c_write_byte(%%intokens:0%%, %%intokens:1%%)"
+    processing: "@__stride_avr_i2c_write_byte"
     inherits: [_Signal]
 }
 
@@ -22,7 +23,7 @@ platformModule __I2cReadByte {
     inputs: [Int]
     outputs: [Int]
     status: on
-    processing: "%%outtokens:0%% = __stride_avr_i2c_read_byte(%%intokens:0%%)"
+    processing: "@__stride_avr_i2c_read_byte"
     inherits: [_Signal]
 }
 
@@ -30,7 +31,7 @@ platformModule __I2cWriteReg8 {
     inputs: [Int, Int, Int]
     outputs: []
     status: on
-    processing: "__stride_avr_i2c_write_reg8(%%intokens:0%%, %%intokens:1%%, %%intokens:2%%)"
+    processing: "@__stride_avr_i2c_write_reg8"
     inherits: [_Signal]
 }
 
@@ -38,7 +39,7 @@ platformModule __I2cReadReg8 {
     inputs: [Int, Int]
     outputs: [Int]
     status: on
-    processing: "%%outtokens:0%% = __stride_avr_i2c_read_reg8(%%intokens:0%%, %%intokens:1%%)"
+    processing: "@__stride_avr_i2c_read_reg8"
     inherits: [_Signal]
 }
 
@@ -46,6 +47,6 @@ platformModule __I2cReadReg16 {
     inputs: [Int, Int, Switch, Switch]
     outputs: [Int]
     status: on
-    processing: "%%outtokens:0%% = __stride_avr_i2c_read_reg16(%%intokens:0%%, %%intokens:1%%, %%intokens:2%%, %%intokens:3%%)"
+    processing: "@__stride_avr_i2c_read_reg16"
     inherits: [_Signal]
 }
