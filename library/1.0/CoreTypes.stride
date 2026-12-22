@@ -177,6 +177,15 @@ type _String {
 			default: 128
 			required: off
 			meta: "Maximum size of the string in bytes. The string's storage is this size, fixed at compile time; longer values are cut off."
+		},
+		typeProperty Status {
+			name: "status"
+			allowedTypes: constrainedEntity { allowed: [_IntLiteral, _NoneLiteral] }
+			default: none
+			required: off
+			public: on
+			writeable: off
+			meta: "Status code of the last write to this string (Status::Ok, Truncated, etc.)."
 		}
 	]
 	meta: "Strings of variable length up to maxSize bytes, stored in place. Not rated, so reactive."
