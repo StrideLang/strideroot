@@ -80,23 +80,13 @@ loop Transform {
             domain: OutputPort.domain
             reset: Transform_Reset
         },
-        signal Transform_Index {
-            default: 0
-            rate: none
-            type: Int
-            domain: OutputPort.domain
-            reset: Transform_Reset
-        },
+        sequence Transform_Index { from: 0 limit: MatrixPort.size step: 1 },
         switch Transform_RowEnd {
-            domain: OutputPort.domain
-        },
-        switch Transform_Done {
             domain: OutputPort.domain
         },
         trigger Transform_Reset {}
     ]
     onExecution: Transform_Reset
-    terminateWhen: Transform_Done
     streams: [
         # The matrix is walked in storage order (row by row), one element per iteration.
         # The running sum of the row is written to the output at every step, so
@@ -109,8 +99,6 @@ loop Transform {
         [Transform_RowEnd, 0, Transform_Col + 1] >> __Select() >> Transform_Col;
         [Transform_RowEnd, Transform_Row + 1, Transform_Row] >> __Select() >> Transform_Row;
 
-        Transform_Index + 1 >> Transform_Index;
-        [Transform_Index, MatrixPort.size] >> Equal() >> Transform_Done;
     ]
     meta: "Matrix-vector product of any dimension: Vec >> Transform(matrix: Mat) >> Out. The matrix is row-major with (size of the output) rows and (size of the input) columns."
 }
@@ -200,17 +188,7 @@ loop MatMul {
             domain: OutputPort.domain
             reset: MatMul_Reset
         },
-        signal MatMul_Step {
-            default: 0
-            rate: none
-            type: Int
-            domain: OutputPort.domain
-            reset: MatMul_Reset
-        },
-        signal MatMul_Total {
-            type: Int
-            domain: OutputPort.domain
-        },
+        sequence MatMul_Step { from: 0 limit: OutputPort.size * MatMul_Inner step: 1 },
         signal MatMul_AIndex {
             type: Int
             domain: OutputPort.domain
@@ -236,13 +214,9 @@ loop MatMul {
         switch MatMul_JEnd {
             domain: OutputPort.domain
         },
-        switch MatMul_Done {
-            domain: OutputPort.domain
-        },
         trigger MatMul_Reset {}
     ]
     onExecution: MatMul_Reset
-    terminateWhen: MatMul_Done
     streams: [
         # One iteration per multiply-accumulate: i = row of A, j = column of B,
         # k = position along the shared dimension. k runs fastest, then j, then i.
@@ -263,10 +237,6 @@ loop MatMul {
         [MatMul_KEnd, MatMul_JNext, MatMul_J] >> __Select() >> MatMul_J;
         [MatMul_JEnd, MatMul_I + 1, MatMul_I] >> __Select() >> MatMul_I;
 
-        # Total number of multiply-accumulates: (size of the result) * inner
-        OutputPort.size * MatMul_Inner >> MatMul_Total;
-        MatMul_Step + 1 >> MatMul_Step;
-        [MatMul_Step, MatMul_Total] >> Equal() >> MatMul_Done;
     ]
     meta: "Matrix product of any compatible shapes: MatA >> MatMul(with: MatB inner: 3 columns: 2) >> Result. All matrices are row-major. The number of rows of A comes from the size of the result."
 }
@@ -330,13 +300,7 @@ loop Transpose {
             domain: OutputPort.domain
             reset: Transpose_Reset
         },
-        signal Transpose_Index {
-            default: 0
-            rate: none
-            type: Int
-            domain: OutputPort.domain
-            reset: Transpose_Reset
-        },
+        sequence Transpose_Index { from: 0 limit: MatrixPort.size step: 1 },
         signal Transpose_OutIndex {
             type: Int
             domain: OutputPort.domain
@@ -344,13 +308,9 @@ loop Transpose {
         switch Transpose_ColEnd {
             domain: OutputPort.domain
         },
-        switch Transpose_Done {
-            domain: OutputPort.domain
-        },
         trigger Transpose_Reset {}
     ]
     onExecution: Transpose_Reset
-    terminateWhen: Transpose_Done
     streams: [
         # Element (row, col) of the input goes to element (col, row) of the output,
         # which has `rows` columns
@@ -361,8 +321,6 @@ loop Transpose {
         [Transpose_ColEnd, 0, Transpose_Col + 1] >> __Select() >> Transpose_Col;
         [Transpose_ColEnd, Transpose_Row + 1, Transpose_Row] >> __Select() >> Transpose_Row;
 
-        Transpose_Index + 1 >> Transpose_Index;
-        [Transpose_Index, MatrixPort.size] >> Equal() >> Transpose_Done;
     ]
     meta: "Transposes a matrix of any shape: Mat >> Transpose(rows: 2 columns: 3) >> Transposed."
 }

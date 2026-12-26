@@ -25,24 +25,12 @@ loop Sum {
             domain: OutputPort.domain
             reset: Sum_Reset
         },
-        signal Sum_Index {
-            default: 0
-            rate: none
-            type: Int
-            domain: OutputPort.domain
-            reset: Sum_Reset
-        },
-        switch Sum_Done {
-            domain: OutputPort.domain
-        },
+        sequence Sum_Index { from: 0 limit: InputPort.size step: 1 },
         trigger Sum_Reset {}
     ]
     onExecution: Sum_Reset
-    terminateWhen: Sum_Done
     streams: [
         Sum_Input[Sum_Index] + Sum_Output >> Sum_Output;
-        Sum_Index + 1 >> Sum_Index;
-        [Sum_Index, InputPort.size] >> Equal() >> Sum_Done;
     ]
     meta: "Adds all signals in the input array: Input >> Sum() >> Output."
 }

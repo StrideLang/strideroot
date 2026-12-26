@@ -51,24 +51,12 @@ loop Dot {
             rate: OutputPort.rate
             reset: Dot_Reset
         },
-        signal Dot_Index {
-            default: 0
-            rate: none
-            type: Int
-            domain: OutputPort.domain
-            reset: Dot_Reset
-        },
-        switch Dot_Done {
-            domain: OutputPort.domain
-        },
+        sequence Dot_Index { from: 0 limit: VectorAPort.size step: 1 },
         trigger Dot_Reset {}
     ]
     onExecution: Dot_Reset
-    terminateWhen: Dot_Done
     streams: [
         (Dot_VectorA[Dot_Index] * Dot_VectorB[Dot_Index]) + Dot_Output >> Dot_Output;
-        Dot_Index + 1 >> Dot_Index;
-        [Dot_Index, VectorAPort.size] >> Equal() >> Dot_Done;
     ]
     meta: "Dot product of two vectors of any dimension: VecA >> Dot(with: VecB) >> Result. The dimension is the size of the input."
 }
@@ -108,24 +96,10 @@ loop Scale {
             domain: OutputPort.domain
             rate: OutputPort.rate
         },
-        signal Scale_Index {
-            default: 0
-            rate: none
-            type: Int
-            domain: OutputPort.domain
-            reset: Scale_Reset
-        },
-        switch Scale_Done {
-            domain: OutputPort.domain
-        },
-        trigger Scale_Reset {}
+        sequence Scale_Index { from: 0 limit: VectorPort.size step: 1 }
     ]
-    onExecution: Scale_Reset
-    terminateWhen: Scale_Done
     streams: [
         Scale_Vector[Scale_Index] * Scale_Factor >> Scale_Output[Scale_Index];
-        Scale_Index + 1 >> Scale_Index;
-        [Scale_Index, VectorPort.size] >> Equal() >> Scale_Done;
     ]
     meta: "Scales a vector of any dimension: Vec >> Scale(factor: 2.0) >> Scaled."
 }
@@ -262,23 +236,13 @@ loop Wedge {
             domain: OutputPort.domain
             reset: Wedge_Reset
         },
-        signal Wedge_K {
-            default: 0
-            rate: none
-            type: Int
-            domain: OutputPort.domain
-            reset: Wedge_Reset
-        },
+        sequence Wedge_K { from: 0 limit: OutputPort.size step: 1 },
         switch Wedge_JLast {
-            domain: OutputPort.domain
-        },
-        switch Wedge_Done {
             domain: OutputPort.domain
         },
         trigger Wedge_Reset {}
     ]
     onExecution: Wedge_Reset
-    terminateWhen: Wedge_Done
     streams: [
         # One iteration per pair (i, j) with i < j
         (Wedge_A[Wedge_I] * Wedge_B[Wedge_J]) - (Wedge_A[Wedge_J] * Wedge_B[Wedge_I]) >> Wedge_Output[Wedge_K];
@@ -289,8 +253,6 @@ loop Wedge {
         [Wedge_JLast, Wedge_I + 2, Wedge_J + 1] >> __Select() >> Wedge_J;
         [Wedge_JLast, Wedge_I + 1, Wedge_I] >> __Select() >> Wedge_I;
 
-        Wedge_K + 1 >> Wedge_K;
-        [Wedge_K, OutputPort.size] >> Equal() >> Wedge_Done;
     ]
     constraints: [
         [VectorAPort.size * (VectorAPort.size - 1), OutputPort.size * 2] >> NotEqual() >> Error(message: "LinAlg::Vectors::Wedge: the output needs n * (n - 1) / 2 components for vectors of n components.");

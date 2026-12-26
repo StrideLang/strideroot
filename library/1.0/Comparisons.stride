@@ -191,24 +191,12 @@ loop AllOn {
             domain: OutputPort.domain
             reset: AllOn_Reset
         },
-        signal AllOn_Index {
-            default: 0
-            rate: none
-            type: Int
-            domain: OutputPort.domain
-            reset: AllOn_Reset
-        },
-        switch AllOn_Done {
-            domain: OutputPort.domain
-        },
+        sequence AllOn_Index { from: 0 limit: InputPort.size step: 1 },
         trigger AllOn_Reset {}
     ]
     onExecution: AllOn_Reset
-    terminateWhen: AllOn_Done
     streams: [
         [AllOn_Output, AllOn_Input[AllOn_Index]] >> And() >> AllOn_Output;
-        AllOn_Index + 1 >> AllOn_Index;
-        [AllOn_Index, InputPort.size] >> Equal() >> AllOn_Done;
     ]
     meta: "Outputs on if all switches in the input array are on: Input >> AllOn() >> Output."
 }
@@ -239,25 +227,13 @@ loop AllOff {
             rate: OutputPort.rate
             domain: OutputPort.domain
         },
-        signal AllOff_Index {
-            default: 0
-            rate: none
-            type: Int
-            domain: OutputPort.domain
-            reset: AllOff_Reset
-        },
-        switch AllOff_Done {
-            domain: OutputPort.domain
-        },
+        sequence AllOff_Index { from: 0 limit: InputPort.size step: 1 },
         trigger AllOff_Reset {}
     ]
     onExecution: AllOff_Reset
-    terminateWhen: AllOff_Done
     streams: [
         AllOff_Input[AllOff_Index] >> Not() >> AllOff_InputOff;
         [AllOff_Output, AllOff_InputOff] >> And() >> AllOff_Output;
-        AllOff_Index + 1 >> AllOff_Index;
-        [AllOff_Index, InputPort.size] >> Equal() >> AllOff_Done;
     ]
     meta: "Outputs on if all switches in the input array are off: Input >> AllOff() >> Output."
 }

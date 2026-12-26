@@ -79,6 +79,13 @@ type _Loop {
 			required: off
 			meta: "Switch that ends execution. It exits immediately after any stream that turns it on: the rest of the streams, and the rest of a loop iteration, are not run."
 		},
+		typeProperty MaxIterations {
+			name: "maxIterations"
+			allowedTypes: _IntLiteral
+			default: 65536
+			required: off
+			meta: "Most iterations one call runs. A loop that only terminateWhen ends stops here if the switch never turns on, and reports Status::IterationLimit. Written out, it caps any loop."
+		},
 		typeProperty Contraints {
 			name: "constraints"
 			allowedTypes: constrainedList { allowed: [_StreamType, _Constraint, _Any] }
@@ -87,5 +94,5 @@ type _Loop {
 		}
 	]
 	inherits: [_Base, _DomainMember, _CodeGenerator, _PortedCallable]
-	meta: "Iterative list of streams executed repeatedly until terminateWhen turns on, or the iterator completes its run"
+	meta: "Iterative list of streams executed repeatedly until terminateWhen turns on, the iterator completes its run, or maxIterations is reached"
 }

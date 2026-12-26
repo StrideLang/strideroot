@@ -39,17 +39,15 @@ loop TimerPrescalerSelect {
 		signal TimerPrescalerSelect_MaxTop { type: UInt32 }
 		signal TimerPrescalerSelect_Prescalers[PrescalersPort.size] { type: UInt32 }
 		# Counts down the prescalers, so the last one that fits is the smallest
-		signal TimerPrescalerSelect_Index { default: 0 type: Int reset: TimerPrescalerSelect_Reset }
+		sequence TimerPrescalerSelect_Index { from: 0 limit: PrescalersPort.size step: 1 }
 		signal TimerPrescalerSelect_Candidate { default: 0 type: Int }
 		signal TimerPrescalerSelect_Top { default: 0 type: UInt32 }
 		switch TimerPrescalerSelect_AboveZero { default: off }
 		switch TimerPrescalerSelect_Holds { default: off }
 		switch TimerPrescalerSelect_Fits { default: off }
-		switch TimerPrescalerSelect_Done { default: off }
 		trigger TimerPrescalerSelect_Reset {}
 	]
 	onExecution: TimerPrescalerSelect_Reset
-	terminateWhen: TimerPrescalerSelect_Done
 	streams: [
 		PrescalersPort.size - 1 - TimerPrescalerSelect_Index >> TimerPrescalerSelect_Candidate;
 		TimerTop(clock: TimerPrescalerSelect_Clock rate: TimerPrescalerSelect_Rate
@@ -61,8 +59,6 @@ loop TimerPrescalerSelect {
 		TimerPrescalerSelect_Fits
 			>> Select(whenOn: TimerPrescalerSelect_Candidate whenOff: TimerPrescalerSelect_Output)
 			>> TimerPrescalerSelect_Output;
-		TimerPrescalerSelect_Index + 1 >> TimerPrescalerSelect_Index;
-		[ TimerPrescalerSelect_Index, PrescalersPort.size ] >> Equal() >> TimerPrescalerSelect_Done;
 	]
 	meta: "The index of the smallest prescaler whose top fits the timer, or -1: TimerPrescalerSelect(clock: rate: maxTop: prescalers:) >> Index."
 }

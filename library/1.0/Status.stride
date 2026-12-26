@@ -50,6 +50,11 @@ constant IoError {
 	meta: "A hardware communication error: an I2C NACK, lost arbitration, framing or CRC error"
 }
 
+constant IterationLimit {
+	value: 64
+	meta: "A loop stopped at its maxIterations before its terminateWhen turned on: its outputs hold what the last iteration computed"
+}
+
 constant Platform {
 	value: 128
 	meta: "A failure of the platform runtime's own"
