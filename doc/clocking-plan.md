@@ -488,7 +488,7 @@ the settings.
 **Done** (December 2026), as `clocking.md` "Clock requests" describes:
 
 - `clockRequest { node: frequency: tolerance: }` on any hardware layer.
-  `frequency: max` asks for as fast as possible. `tolerance` is in ppm and
+  `frequency: ClockTree::FastestFrequency` asks for as fast as possible. `tolerance` is in ppm and
   counts the source's accuracy, as a `clockNeed` does.
 - **Free and fixed settings:** the settings of the layer that gives the
   requests, and of the layers above it, are fixed. Those below are free.
@@ -527,9 +527,9 @@ the settings.
 - **The ranking:** it doesn't weigh a crystal over an RC oscillator when
   both meet a request. Accuracy could be its own tie-break.
 
-**Schema.** `clockRequests: [clockRequest { node: Hclk frequency: max },
-clockRequest { node: PllQ frequency: 48000000 tolerance: 2500 }]` on the
-board or the project's rig. Peripherals' needs from stage 2 act as
+**Schema.** `clockRequests: [clockRequest { node: Hclk frequency:
+ClockTree::FastestFrequency }, clockRequest { node: PllQ frequency:
+48000000 tolerance: 2500 }]` on the board or the project's rig. Peripherals' needs from stage 2 act as
 requests too.
 
 **Compiler.**

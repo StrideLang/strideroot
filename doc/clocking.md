@@ -819,14 +819,15 @@ the build finds the settings:
 hardwareBoard UsbRig {
     overlays: STM32F4Discovery
     clockRequests: [
-        clockRequest { node: Hclk frequency: max },
+        clockRequest { node: Hclk frequency: ClockTree::FastestFrequency },
         clockRequest { node: PllQ frequency: 48000000 tolerance: 2500 }
     ]
 }
 ```
 
-- **What a request says:** a node and a frequency in Hz, or `max` for as
-  fast as the node's limits, ratings and power levels allow. `tolerance` is
+- **What a request says:** a node and a frequency in Hz, or
+  `ClockTree::FastestFrequency` for as fast as the node's limits, ratings
+  and power levels allow. `tolerance` is
   in ppm and counts the source's `accuracy`, as a `clockNeed` does; without
   one, the settings must make the frequency exactly, and the accuracy isn't
   counted.
@@ -847,7 +848,7 @@ hardwareBoard UsbRig {
   that differs decides:
   1. the requests missed;
   2. how far past their tolerances, in ppm;
-  3. each `max` request's frequency, higher first;
+  3. each `FastestFrequency` request's frequency, higher first;
   4. how far from the frequencies asked, in ppm;
   5. the lowest phase-detector input of the PLLs the requested clocks come
      through, higher first (less jitter; no PLL is best);

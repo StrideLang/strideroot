@@ -302,7 +302,7 @@ type _ClockSettingType {
 # chooses the settings (doc/clocking.md, "Clock requests").
 #
 #   clockRequests: [
-#       clockRequest { node: Hclk frequency: max },
+#       clockRequest { node: Hclk frequency: ClockTree::FastestFrequency },
 #       clockRequest { node: PllQ frequency: 48000000 tolerance: 2500 }
 #   ]
 #
@@ -313,11 +313,16 @@ type _ClockRequestType {
 	typeName: "clockRequest"
 	properties: [
 		typeProperty Node { name: "node" allowedTypes: _Any default: none required: on meta: "The clockTree node, by name" },
-		typeProperty Frequency { name: "frequency" allowedTypes: _Any default: none required: on meta: "The frequency in Hz, or max: as fast as the node's limits, ratings and power levels allow" },
+		typeProperty Frequency { name: "frequency" allowedTypes: _Any default: none required: on meta: "The frequency in Hz, or ClockTree::FastestFrequency: as fast as the node's limits, ratings and power levels allow" },
 		typeProperty Tolerance { name: "tolerance" allowedTypes: _IntLiteral default: 0 required: off meta: "How far from frequency it may be, in ppm, counting its source's accuracy (USB full speed: 2500). Without it the settings must make the frequency exactly." }
 	]
 	inherits: [_Base]
 	meta: "A frequency the project needs from a node of the clock tree: clockRequest { node: PllQ frequency: 48000000 tolerance: 2500 }"
+}
+
+constant FastestFrequency {
+	value: 0
+	meta: "A clockRequest's frequency for as fast as the node's limits, ratings and power levels allow: clockRequest { node: Hclk frequency: ClockTree::FastestFrequency }. The build knows it by name; its value is no frequency."
 }
 
 # How the clocks are started: the steps of a device's clockSequence, in
