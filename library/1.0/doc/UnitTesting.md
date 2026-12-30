@@ -56,6 +56,12 @@ type _FunctionTest {
             default: 0.0
             required: off
         }
+        typeProperty Configuration {
+            name: "configuration"
+            allowedTypes: constrainedEntity { allowed: [_TestConfigurationType, _NoneLiteral] }
+            default: none
+            required: off
+        }
     ]
     inherits: [_Base]
 }
@@ -69,6 +75,7 @@ type _FunctionTest {
 | `prepare` | Stream List | Yes | Input stream assignments feeding value lists into ports across ticks (`[ ... ] >> Port;`). |
 | `validate` | Stream List | Yes | Output assertions checking port outputs (`[ Port, [ ... ] ] >> ExpectModule();`). |
 | `timeout` | Real | No | Maximum allowed execution time in seconds (0.0 = unlimited). |
+| `configuration` | `testConfiguration` | No | How the test runs its target: settings for the test, and resources that bring them (see [Test configuration](#test-configuration)). |
 
 ---
 
@@ -103,6 +110,56 @@ When testing a target:
    - **Step 3 (Validation):** Each output port $Out_j$ is evaluated against its assertion:
      $$\text{Assert}\big(Out_j(t), Validate_j[t]\big)$$
      If any assertion fails, execution immediately halts, reporting the failing port, tick index, expected value/condition, and actual value.
+
+### Test configuration
+
+A test runs its target the way the target's driver would. The test runner
+applies the runtime settings of the thread that runs the target: those a
+`domainSettings` gives the target, or a domain it runs inside, or their
+defaults. A domain only a host steps has no thread, so it runs with the
+defaults.
+
+A test's `configuration` changes that for the test. It is a
+`testConfiguration`, written in place or named so several tests share it.
+Each property gives a runtime setting a value, spelled as in `domainSettings`
+(`flushDenormals` is `_FlushDenormals`):
+
+```stride
+# Shared by the tests that name it
+testConfiguration Flushed {
+    resources: [_MainThread]
+    flushDenormals: on
+}
+
+functionTest LowPassImpulseTest {
+    target: LowPassDom
+    configuration: Flushed
+    prepare: [ ... ]
+    validate: [ ... ]
+}
+
+functionTest SilentTailTest {
+    target: InTimerDom
+    configuration: testConfiguration { flushDenormals: off }
+    prepare: [ ... ]
+    validate: [ ... ]
+}
+```
+
+- A test can give the settings of the resources its target holds, those of
+  the domains the target runs inside, and those of the resources its
+  configuration lists.
+- `resources` gives the target resources for the test only, for their
+  settings. `LowPassDom` above holds no thread, so the configuration names
+  the Desktop framework's `_MainThread` to give it `flushDenormals`. They
+  bring nothing into a build.
+- Only runtime settings can be given. A setting fixed when the program is
+  built has one value for all the tests in a file, which share one build.
+- The compiler checks each setting as it checks a `domainSettings`: the
+  name, on or off for a switch, a number in range otherwise.
+- `stridetest` applies `flushDenormals`. A test that gives a setting it
+  cannot apply fails and says so. Its report marks with `ftz` the tests that
+  ran with subnormal numbers as zero.
 
 ---
 

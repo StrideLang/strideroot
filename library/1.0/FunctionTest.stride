@@ -33,12 +33,34 @@ type _FunctionTest {
 			default: 0.0
 			required: off
 		}
-		typeProperty FlushDenormals {
-			name: "flushDenormals"
-			allowedTypes: constrainedEntity { allowed: [_SwitchLiteral, _NoneLiteral] }
+		typeProperty Configuration {
+			name: "configuration"
+			allowedTypes: constrainedEntity { allowed: [_TestConfigurationType, _NoneLiteral] }
 			default: none
 			required: off
-			meta: "on: the test runs with subnormal floating-point numbers as zero, off: with them kept, whatever the target's domain says. Left out: the test runs as the thread that runs its domain would (the _FlushDenormals of the timer, audio or main thread it runs on; off for a domain only a host steps)."
+			meta: "How the test runs its target: a testConfiguration, written in place or named, so tests can share one. Left out, the test runs its target as the domain's own settings say."
+		}
+	]
+	inherits: [_Base]
+}
+
+# How a functionTest runs its target. Each property besides resources gives a
+# runtime setting a value for this test, written as in domainSettings
+# (flushDenormals: on gives _FlushDenormals). The settings a test can give are
+# those of the resources its target holds, its own or those of the domains it
+# runs inside, and those of the resources listed here. The test runner applies
+# them, as the target's driver would; a setting the runner cannot apply fails
+# the test.
+type _TestConfigurationType {
+	typeName: "testConfiguration"
+	openProperties: on
+	properties: [
+		typeProperty Resources {
+			name: "resources"
+			allowedTypes: constrainedList { allowed: [_ResourceType, _DomainResourceType, _StringLiteral] }
+			default: []
+			required: off
+			meta: "Resources the test gives its target, for their settings: a domain only a host steps holds no thread, so naming the framework's thread resource (on Desktop, _MainThread) lets its tests give flushDenormals. They bring nothing into a build."
 		}
 	]
 	inherits: [_Base]

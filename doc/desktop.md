@@ -140,6 +140,10 @@ zero become exactly zero.
 - A host that calls `<Domain>_process` itself sets the mode on its own
   thread: `stride_host_flush_denormals(1)` and
   `stride_host_restore_float_mode` in `runtime/stride_host.h`.
+- `stridetest` runs each test in the mode of the thread that runs its target.
+  A test's `configuration` can change it, also for a domain with no thread of
+  its own: `testConfiguration { resources: [_MainThread] flushDenormals: on }`
+  (library/1.0/doc/UnitTesting.md).
 
 ## Stopping and reconfiguring domains
 
