@@ -78,6 +78,40 @@ read the others' signals. The timer and audio domains run on threads of their
 own (`ExecutionThread`); a signal one writes and another reads should be a
 single number.
 
+## Settings a domain starts with
+
+A `domainSettings` gives a domain's settings the values it starts with, in
+the program, next to the streams that use them:
+
+```stride
+domainSettings AudioSettings {
+    domain: PlatformAudioDomain
+    audioBufferSize: 512
+    audioBlockSize: 128
+}
+```
+
+- Each property names a `resourceConfiguration` of a resource the domain
+  holds, without its underscore and starting in lower case:
+  `_AudioBufferSize` is `audioBufferSize`. The value is a number or `on`/`off`
+  written in place.
+- The compiler checks each name and value: a name the domain does not have,
+  a value outside the setting's `minimum`/`maximum` or `possibleValues`, a
+  setting given twice, and a domain nothing runs in are errors. The message
+  lists what is allowed.
+- A setting with `runtime: on` is per domain. The runtime hands its value to
+  the domain's driver before the domain first starts, so the program starts
+  with it; `DomainConfigure` can still change it later. A rate setting
+  (`timerRate`) is also the rate the domain's code reads from its first tick.
+- A setting with `runtime: off` (`audioBlockSize`) is fixed when the program
+  is built, and is one value for the whole program: two domains that give it
+  different values are an error.
+- Settings for a domain do not make it run: a `domainSettings` alone brings
+  no driver or library into a build.
+- The audio domain's settings belong to the block domain whose driver runs
+  it, so `PlatformAudioDomain` and `PlatformAudioBlockDomain` reach the same
+  driver.
+
 ## Stopping and reconfiguring domains
 
 Any domain with a driver can be stopped, reconfigured and started again while

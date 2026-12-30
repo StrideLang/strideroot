@@ -60,6 +60,21 @@ type _ResourceConfigurationType {
 	meta: ""
 }
 
+type _DomainSettingsType {
+	typeName: "domainSettings"
+	openProperties: on
+	properties: [
+		typeProperty Domain {
+			name: "domain"
+			allowedTypes: constrainedEntity { allowed: [_DomainDefinition, _StringLiteral] }
+			required: on
+			meta: "The domain the settings are for"
+		}
+	]
+	inherits: [_Base]
+	meta: "The values a domain starts with for the settings (resourceConfiguration) of the resources it holds, each written as a property: '_AudioBufferSize' is audioBufferSize. A setting with runtime: on can still change later (DomainConfigure); one with runtime: off is fixed when the program is built. The compiler checks each name and value against the domain's settings."
+}
+
 
 type _ResourceType {
 	typeName: "resource"

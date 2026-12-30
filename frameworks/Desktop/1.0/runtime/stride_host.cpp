@@ -239,6 +239,27 @@ int stride_host_start(const StrideDomainInfo *table, uint32_t count) {
       result = STRIDE_HOST_ERROR;
     }
   }
+  // The values the program's domainSettings give: before load and init, so
+  // the domain starts with them (a rate setting is written before reset)
+  for (auto &domain : all) {
+    if (!domain.driver || !domain.driver->configure) {
+      continue;
+    }
+    for (uint32_t s = 0; s < domain.info->setting_count; ++s) {
+      const StrideDomainSetting &setting = domain.info->settings[s];
+      if (noteConfigured(domain, setting.name, setting.value,
+                         domain.driver->configure(domain.instance, setting.name,
+                                                  setting.value)) !=
+          STRIDE_HOST_OK) {
+        std::fprintf(stderr, "stride: %s does not take %s = %g\n",
+                     domain.info->name, setting.name, setting.value);
+        result = STRIDE_HOST_ERROR;
+      }
+    }
+    // Known before init, so init's reset already uses the rate
+    applyPendingRate(domain);
+    domain.hasPendingRate = false;
+  }
   {
     std::lock_guard<std::mutex> lock(g_requestMutex);
     g_controlRunning = true;
