@@ -62,17 +62,68 @@ type _ResourceConfigurationType {
 
 type _DomainSettingsType {
 	typeName: "domainSettings"
-	openProperties: on
 	properties: [
 		typeProperty Domain {
 			name: "domain"
-			allowedTypes: constrainedEntity { allowed: [_DomainDefinition, _StringLiteral] }
+			allowedTypes: constrainedEntity { allowed: [_DomainDefinition, _FunctionTest, _StringLiteral] }
 			required: on
-			meta: "The domain the settings are for"
+			meta: "The domain the settings are for, or a functionTest: the settings its target runs with in that test"
+		},
+		typeProperty Configuration {
+			name: "configuration"
+			allowedTypes: constrainedList { allowed: [_ResourceConfigurationType, _ConfigurationOptionType, _StringLiteral] }
+			default: []
+			required: on
+			meta: "The settings given: a switch setting (resourceConfiguration) listed by itself is on; a configurationSwitch or configurationValue gives a setting a value"
 		}
 	]
 	inherits: [_Base]
-	meta: "The values a domain starts with for the settings (resourceConfiguration) of the resources it holds, each written as a property: '_AudioBufferSize' is audioBufferSize. A setting with runtime: on can still change later (DomainConfigure); one with runtime: off is fixed when the program is built. The compiler checks each name and value against the domain's settings."
+	meta: "The values a domain starts with for the settings (resourceConfiguration) of the resources it holds. A setting with runtime: on can still change later (DomainConfigure); one with runtime: off is fixed when the program is built. For a functionTest, the values its target runs with in that test: only runtime settings, those of the resources the target holds, its own or those of the domains it runs inside, and those of the resources the test requires. The compiler checks each setting and value against the settings the domain or test has."
+}
+
+# A value for a setting, in a domainSettings' configuration. The base type
+# names the setting; listing one is a flag, on, as listing the setting is.
+# The types built on it give the value.
+type _ConfigurationOptionType {
+	typeName: "configurationOption"
+	properties: [
+		typeProperty Option {
+			name: "option"
+			allowedTypes: constrainedEntity { allowed: [_ResourceConfigurationType, _StringLiteral] }
+			required: on
+			meta: "The setting (resourceConfiguration) it gives a value"
+		}
+	]
+	inherits: [_Base]
+	meta: "Names a setting. Listed in a domainSettings' configuration it turns a switch setting on"
+}
+
+type _ConfigurationSwitchType {
+	typeName: "configurationSwitch"
+	properties: [
+		typeProperty Value {
+			name: "value"
+			allowedTypes: constrainedEntity { allowed: [_SwitchLiteral] }
+			required: on
+			meta: "on or off"
+		}
+	]
+	inherits: [_ConfigurationOptionType]
+	meta: "A switch setting on or off"
+}
+
+type _ConfigurationValueType {
+	typeName: "configurationValue"
+	properties: [
+		typeProperty Value {
+			name: "value"
+			allowedTypes: constrainedEntity { allowed: [_IntLiteral, _RealLiteral] }
+			required: on
+			meta: "A number the setting allows (its possibleValues, minimum and maximum)"
+		}
+	]
+	inherits: [_ConfigurationOptionType]
+	meta: "A number for a number setting"
 }
 
 

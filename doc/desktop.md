@@ -86,24 +86,35 @@ the program, next to the streams that use them:
 ```stride
 domainSettings AudioSettings {
     domain: PlatformAudioDomain
-    audioBufferSize: 512
-    audioBlockSize: 128
+    configuration: [
+        configurationValue { option: _AudioBufferSize value: 512 },
+        configurationValue { option: _AudioBlockSize value: 128 },
+        _FlushDenormals
+    ]
 }
 ```
 
-- Each property names a `resourceConfiguration` of a resource the domain
-  holds, without its underscore and starting in lower case:
-  `_AudioBufferSize` is `audioBufferSize`. The value is written in place: a
-  number, or `on`/`off` for a setting whose type is `Switch`.
-- The compiler checks each name and value: a name the domain does not have,
-  a value outside the setting's `minimum`/`maximum` or `possibleValues`, a
+- Each item of `configuration` names a `resourceConfiguration` of a resource
+  the domain holds:
+  - a setting whose type is `Switch`, listed by itself, is on;
+  - `configurationSwitch { option: S value: on }` gives a switch on or off;
+  - `configurationValue { option: S value: 512 }` gives a number.
+- The value is written in place. An option can also be declared once, named,
+  and listed by name (`configurationValue BigBuffer { option:
+  _AudioBufferSize value: 1024 }`, then `configuration: [ BigBuffer ]`).
+  `configurationSwitch` and `configurationValue` are built on
+  `configurationOption`, which only names a setting; a value of another kind
+  can be built on it the same way.
+- The compiler checks each item and value: a name that is not a setting, a
+  setting the domain does not have, a number for a switch or the reverse, a
+  value outside the setting's `minimum`/`maximum` or `possibleValues`, a
   setting given twice, and a domain nothing runs in are errors. The message
   lists what is allowed.
 - A setting with `runtime: on` is per domain. The runtime hands its value to
   the domain's driver before the domain first starts, so the program starts
   with it; `DomainConfigure` can still change it later. A rate setting
-  (`timerRate`) is also the rate the domain's code reads from its first tick.
-- A setting with `runtime: off` (`audioBlockSize`) is fixed when the program
+  (`_TimerRate`) is also the rate the domain's code reads from its first tick.
+- A setting with `runtime: off` (`_AudioBlockSize`) is fixed when the program
   is built, and is one value for the whole program: two domains that give it
   different values are an error.
 - Settings for a domain do not make it run: a `domainSettings` alone brings
@@ -115,21 +126,21 @@ domainSettings AudioSettings {
 ### Subnormal numbers
 
 Every domain with a thread of its own (the loop, timer and audio domains)
-has `flushDenormals` (`_FlushDenormals`, off by default). On, the thread that
+has `_FlushDenormals` (off by default). On, the thread that
 runs the domain treats subnormal floating-point numbers as zero: MXCSR FTZ
 and DAZ on x86, FZ in FPCR or FPSCR on ARM.
 
 ```stride
 domainSettings AudioSettings {
     domain: PlatformAudioDomain
-    flushDenormals: on
+    configuration: [ _FlushDenormals ]
 }
 ```
 
 A recursive filter (a biquad, an envelope follower) whose input falls silent
 decays towards zero, and can keep computing with subnormal numbers, which
 are many times slower than normal ones, for as long as it stays silent.
-With `flushDenormals` it stays fast; the price is that results very close to
+With `_FlushDenormals` it stays fast; the price is that results very close to
 zero become exactly zero.
 
 - The timer driver sets the mode on its thread when the domain starts.
@@ -141,8 +152,8 @@ zero become exactly zero.
   thread: `stride_host_flush_denormals(1)` and
   `stride_host_restore_float_mode` in `runtime/stride_host.h`.
 - `stridetest` runs each test in the mode of the thread that runs its target.
-  A test's `configuration` can change it, also for a domain with no thread of
-  its own: `testConfiguration { resources: [_MainThread] flushDenormals: on }`
+  A `domainSettings` whose domain is the test can change it, also for a
+  domain with no thread of its own when the test requires `_MainThread`
   (library/1.0/doc/UnitTesting.md).
 
 ## Stopping and reconfiguring domains

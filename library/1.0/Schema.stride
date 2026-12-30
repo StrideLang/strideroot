@@ -289,13 +289,6 @@ type _Type {
 			required: off
 			meta: "Defines whether the type is final and cannot be inherited from."
 		},
-		typeProperty OpenProperties {
-			name: "openProperties"
-			allowedTypes: _SwitchLiteral
-			default: off
-			required: off
-			meta: "on: a declaration of the type may have properties the type does not list. The compiler checks them itself (a domainSettings' settings)."
-		},
 		typeProperty Meta {
 			name: "meta"
 			allowedTypes: _StringLiteral
