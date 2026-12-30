@@ -133,7 +133,7 @@ functionTest LowPassImpulseTest {
 
 domainSettings LowPassImpulseTestSettings {
     domain: LowPassImpulseTest
-    configuration: [ _FlushDenormals ]
+    options: [ FlushDenormals ]
 }
 
 functionTest SilentTailTest {
@@ -144,7 +144,7 @@ functionTest SilentTailTest {
 
 domainSettings SilentTailTestSettings {
     domain: SilentTailTest
-    configuration: [
+    options: [
         configurationSwitch { option: _FlushDenormals value: off }
     ]
 }

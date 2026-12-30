@@ -86,30 +86,35 @@ the program, next to the streams that use them:
 ```stride
 domainSettings AudioSettings {
     domain: PlatformAudioDomain
-    configuration: [
+    options: [
+        FlushDenormals,
         configurationValue { option: _AudioBufferSize value: 512 },
-        configurationValue { option: _AudioBlockSize value: 128 },
-        _FlushDenormals
+        configurationValue { option: _AudioBlockSize value: 128 }
     ]
 }
 ```
 
-- Each item of `configuration` names a `resourceConfiguration` of a resource
-  the domain holds:
-  - a setting whose type is `Switch`, listed by itself, is on;
-  - `configurationSwitch { option: S value: on }` gives a switch on or off;
+- A resource's `configuration` lists the settings it has; `options` lists the
+  values given to them. Each option names the setting (`option`), which one of
+  the domain's resources has, and gives it a value:
+  - `configurationFlag { option: S }` turns a platform flag on;
+  - `configurationSwitch { option: S value: off }` gives a flag, or another
+    switch setting, on or off;
   - `configurationValue { option: S value: 512 }` gives a number.
-- The value is written in place. An option can also be declared once, named,
-  and listed by name (`configurationValue BigBuffer { option:
-  _AudioBufferSize value: 1024 }`, then `configuration: [ BigBuffer ]`).
-  `configurationSwitch` and `configurationValue` are built on
-  `configurationOption`, which only names a setting; a value of another kind
-  can be built on it the same way.
-- The compiler checks each item and value: a name that is not a setting, a
-  setting the domain does not have, a number for a switch or the reverse, a
-  value outside the setting's `minimum`/`maximum` or `possibleValues`, a
-  setting given twice, and a domain nothing runs in are errors. The message
-  lists what is allowed.
+- An option can be written in place, or declared once and listed by name
+  (`configurationValue BigBuffer { option: _AudioBufferSize value: 1024 }`,
+  then `options: [ BigBuffer ]`). `FlushDenormals` is one the library
+  declares.
+- These types are built on `configurationOption`, which only names a setting; a
+  value of another kind can be built on it the same way.
+- A `platformFlag` (`_FlushDenormals`) is a setting that is on or off and that
+  the platform gives its meaning. The library declares the flags; a framework
+  lists those it implements in its resources' `configuration`.
+- The compiler checks each option: a setting listed without one, a name that is
+  not a setting, a setting the domain does not have, a number for a switch or
+  the reverse, a value outside the setting's `minimum`/`maximum` or
+  `possibleValues`, a setting given twice, and a domain nothing runs in are
+  errors. The message lists what is allowed.
 - A setting with `runtime: on` is per domain. The runtime hands its value to
   the domain's driver before the domain first starts, so the program starts
   with it; `DomainConfigure` can still change it later. A rate setting
@@ -133,7 +138,7 @@ and DAZ on x86, FZ in FPCR or FPSCR on ARM.
 ```stride
 domainSettings AudioSettings {
     domain: PlatformAudioDomain
-    configuration: [ _FlushDenormals ]
+    options: [ FlushDenormals ]
 }
 ```
 

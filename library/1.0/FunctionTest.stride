@@ -38,7 +38,7 @@ type _FunctionTest {
 			allowedTypes: constrainedList { allowed: [_ResourceType, _DomainResourceType, _StringLiteral] }
 			default: []
 			required: off
-			meta: "Resources the test gives its target, for their settings: a domainSettings whose domain is the test can give them. A domain only a host steps holds no thread, so requiring the framework's thread resource (on Desktop, _MainThread) lets its test give flushDenormals. They bring nothing into a build."
+			meta: "Resources the test gives its target, for their settings: a domainSettings whose domain is the test can give them. A domain only a host steps holds no thread, so requiring the framework's thread resource (on Desktop, _MainThread) lets its test use FlushDenormals. They bring nothing into a build."
 		}
 	]
 	inherits: [_Base]

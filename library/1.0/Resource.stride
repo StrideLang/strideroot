@@ -60,6 +60,51 @@ type _ResourceConfigurationType {
 	meta: ""
 }
 
+# A setting that is on or off and that the platform gives its meaning. The
+# library declares the flags, so programs use the same ones on every platform;
+# a framework lists those it implements in the configuration of its resources,
+# and its runtime applies them.
+type _PlatformFlagType {
+	typeName: "platformFlag"
+	properties: [
+		typeProperty Type {
+			name: "type"
+			allowedTypes: _Any
+			default: Switch
+			required: off
+			writeable: off
+			meta: "A flag is a Switch"
+		},
+		typeProperty Default {
+			name: "default"
+			allowedTypes: constrainedEntity { allowed: [_SwitchLiteral] }
+			default: off
+			required: off
+			meta: "The flag's value where no domainSettings gives it"
+		},
+		typeProperty Runtime {
+			name: "runtime"
+			allowedTypes: _SwitchLiteral
+			default: on
+			required: off
+			writeable: off
+			meta: "A flag can change while the program runs"
+		}
+	]
+	inherits: [_ResourceConfigurationType]
+	meta: "A setting that is on or off, whose meaning the platform gives. A configurationFlag turns it on"
+}
+
+platformFlag _FlushDenormals {
+	name: "Flush denormals"
+	meta: 'on: the thread that runs the domain treats subnormal floating-point numbers as zero, by the means its processor has (x86 MXCSR FTZ and DAZ, ARM FPCR/FPSCR FZ). Recursive filters that fall silent then stay fast instead of computing with subnormal numbers; results very close to zero become exactly zero.'
+}
+
+# Listed in a domainSettings' options, turns _FlushDenormals on
+configurationFlag FlushDenormals {
+	option: _FlushDenormals
+}
+
 type _DomainSettingsType {
 	typeName: "domainSettings"
 	properties: [
@@ -69,21 +114,20 @@ type _DomainSettingsType {
 			required: on
 			meta: "The domain the settings are for, or a functionTest: the settings its target runs with in that test"
 		},
-		typeProperty Configuration {
-			name: "configuration"
-			allowedTypes: constrainedList { allowed: [_ResourceConfigurationType, _ConfigurationOptionType, _StringLiteral] }
+		typeProperty Options {
+			name: "options"
+			allowedTypes: constrainedList { allowed: [_ConfigurationOptionType] }
 			default: []
 			required: on
-			meta: "The settings given: a switch setting (resourceConfiguration) listed by itself is on; a configurationSwitch or configurationValue gives a setting a value"
+			meta: "The values given, each an option of a type built on configurationOption: a configurationFlag, configurationSwitch or configurationValue, written in place or declared once and listed by name"
 		}
 	]
 	inherits: [_Base]
 	meta: "The values a domain starts with for the settings (resourceConfiguration) of the resources it holds. A setting with runtime: on can still change later (DomainConfigure); one with runtime: off is fixed when the program is built. For a functionTest, the values its target runs with in that test: only runtime settings, those of the resources the target holds, its own or those of the domains it runs inside, and those of the resources the test requires. The compiler checks each setting and value against the settings the domain or test has."
 }
 
-# A value for a setting, in a domainSettings' configuration. The base type
-# names the setting; listing one is a flag, on, as listing the setting is.
-# The types built on it give the value.
+# A value for a setting, in a domainSettings' options. The base type only names
+# the setting; the types built on it give the value, and are what is listed.
 type _ConfigurationOptionType {
 	typeName: "configurationOption"
 	properties: [
@@ -95,7 +139,14 @@ type _ConfigurationOptionType {
 		}
 	]
 	inherits: [_Base]
-	meta: "Names a setting. Listed in a domainSettings' configuration it turns a switch setting on"
+	meta: "Names a setting. The types built on it give the setting a value"
+}
+
+type _ConfigurationFlagType {
+	typeName: "configurationFlag"
+	properties: []
+	inherits: [_ConfigurationOptionType]
+	meta: "Turns a platformFlag on"
 }
 
 type _ConfigurationSwitchType {
