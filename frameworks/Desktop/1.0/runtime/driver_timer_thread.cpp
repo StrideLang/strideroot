@@ -3,6 +3,7 @@
 
     Runs a domain on a thread of its own at the domain's rate. The rate is
     the _TimerRate setting (DomainConfigure), applied when the domain starts.
+    With _FlushDenormals on, the thread treats subnormal numbers as zero.
 
     Copyright (C) 2022-2026 Andres Cabrera
     Licensed under the terms of the GNU Affero General Public License v3.
@@ -33,6 +34,8 @@ struct TimerThread {
   void *state;
   double rate;        // applied on start
   double pendingRate; // set by configure
+  bool flush = false; // _FlushDenormals, applied on start
+  bool pendingFlush = false;
   std::atomic<bool> running{false};
   std::thread thread;
 };
@@ -48,6 +51,10 @@ void loop(TimerThread *timer) {
 #ifdef _WIN32
   timeBeginPeriod(1); // 1 ms sleeps instead of the default ~15 ms
 #endif
+  // The thread is the domain's own, so its mode lasts until it ends
+  if (timer->flush) {
+    stride_host_flush_denormals(1);
+  }
   const auto period = std::chrono::duration_cast<clock::duration>(
       std::chrono::duration<double>(1.0 / timer->rate));
   auto next = clock::now();
@@ -75,6 +82,7 @@ int start(void *instance) {
     return STRIDE_HOST_OK;
   }
   timer->rate = timer->pendingRate;
+  timer->flush = timer->pendingFlush;
   timer->running.store(true);
   timer->thread = std::thread(loop, timer);
   return STRIDE_HOST_OK;
@@ -101,6 +109,14 @@ int configure(void *instance, const char *setting, double value) {
     timer->pendingRate = value;
     return STRIDE_HOST_OK;
   }
+  if (setting && std::strcmp(setting, "_FlushDenormals") == 0) {
+    if ((value != 0.0 && value != 1.0) ||
+        (value == 1.0 && !stride_host_can_flush_denormals())) {
+      return STRIDE_HOST_OUT_OF_RANGE;
+    }
+    timer->pendingFlush = value == 1.0;
+    return STRIDE_HOST_OK;
+  }
   return STRIDE_HOST_NO_SETTING;
 }
 
@@ -113,6 +129,8 @@ int status(void *instance, const char *setting, double *value) {
     *value = timer->running.load() ? 1.0 : 0.0;
   } else if (std::strcmp(setting, "_TimerRate") == 0) {
     *value = timer->rate;
+  } else if (std::strcmp(setting, "_FlushDenormals") == 0) {
+    *value = timer->flush ? 1.0 : 0.0;
   } else {
     return STRIDE_HOST_NO_SETTING;
   }

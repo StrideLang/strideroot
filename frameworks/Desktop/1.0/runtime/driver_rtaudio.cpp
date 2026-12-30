@@ -18,7 +18,9 @@
 
     Settings (DomainConfigure), applied when the domain starts:
       _AudioDeviceRate, _AudioBufferSize, _AudioDeviceIndex (-1: default),
-      _AudioNumInputChannels, _AudioNumOutputChannels
+      _AudioNumInputChannels, _AudioNumOutputChannels, _FlushDenormals.
+    RtAudio owns the audio thread, so with _FlushDenormals on each callback
+    treats subnormal numbers as zero and gives the thread its mode back.
 
     Copyright (C) 2022-2026 Andres Cabrera
     Licensed under the terms of the GNU Affero General Public License v3.
@@ -43,6 +45,7 @@ struct Settings {
   double device = -1;
   double inChannels = 0;
   double outChannels = 2;
+  double flushDenormals = 0; // 1: subnormal numbers are zero in callbacks
 };
 
 struct AudioBlocks {
@@ -84,6 +87,10 @@ void runBlock(AudioBlocks *blocks) {
 int callback(void *outputBuffer, void *inputBuffer, unsigned int frames,
              double, RtAudioStreamStatus, void *userData) {
   auto *blocks = static_cast<AudioBlocks *>(userData);
+  StrideFloatMode own = {0, 0};
+  if (blocks->active.flushDenormals == 1.0) {
+    own = stride_host_flush_denormals(1);
+  }
   const float *in = static_cast<const float *>(inputBuffer);
   float *out = static_cast<float *>(outputBuffer);
   const unsigned ins = blocks->ins;
@@ -102,6 +109,7 @@ int callback(void *outputBuffer, void *inputBuffer, unsigned int frames,
       runBlock(blocks);
     }
   }
+  stride_host_restore_float_mode(own);
   return 0;
 }
 
@@ -203,6 +211,7 @@ double *settingField(Settings &s, const char *setting) {
   if (std::strcmp(setting, "_AudioDeviceIndex") == 0) return &s.device;
   if (std::strcmp(setting, "_AudioNumInputChannels") == 0) return &s.inChannels;
   if (std::strcmp(setting, "_AudioNumOutputChannels") == 0) return &s.outChannels;
+  if (std::strcmp(setting, "_FlushDenormals") == 0) return &s.flushDenormals;
   return nullptr;
 }
 
@@ -213,6 +222,11 @@ int configure(void *instance, const char *setting, double value) {
     return STRIDE_HOST_NO_SETTING;
   }
   if (value < -1 || (field != &blocks->settings.device && value < 0)) {
+    return STRIDE_HOST_OUT_OF_RANGE;
+  }
+  if (field == &blocks->settings.flushDenormals &&
+      ((value != 0.0 && value != 1.0) ||
+       (value == 1.0 && !stride_host_can_flush_denormals()))) {
     return STRIDE_HOST_OUT_OF_RANGE;
   }
   *field = value;

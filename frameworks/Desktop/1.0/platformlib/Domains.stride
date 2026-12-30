@@ -32,8 +32,20 @@ _domainDefinition RootDomain {
 
 # The process's main thread. One domain can run on it: the loop domain, or
 # the application that embeds the program.
+# The floating-point mode of the thread that runs a domain. Each resource
+# below that owns a domain's thread has it, and the domain's driver sets it
+# on that thread when the domain starts (stride_host_flush_denormals).
+resourceConfiguration _FlushDenormals {
+	name: "Flush denormals"
+	type: Switch
+	default: off
+	runtime: on
+	meta: 'on: the thread that runs the domain treats subnormal floating-point numbers as zero (x86 MXCSR FTZ and DAZ, ARM FPCR/FPSCR FZ). Recursive filters that fall silent then stay fast instead of computing with subnormal numbers; results very close to zero become exactly zero.'
+}
+
 resource _MainThread {
 	exclusive: on
+	configuration: [_FlushDenormals]
 	runtimeSources: ["runtime/driver_mainloop.cpp"]
 }
 
@@ -61,7 +73,7 @@ resourceConfiguration _TimerRate {
 # A thread that ticks a domain at its rate
 resource _TimerThread {
 	maxInstances: 8
-	configuration: [_TimerRate]
+	configuration: [_TimerRate, _FlushDenormals]
 	runtimeSources: ["runtime/driver_timer_thread.cpp"]
 }
 
@@ -145,7 +157,7 @@ resourceConfiguration _AudioBlockSize {
 
 resource _AudioDevice {
 	exclusive: on
-	configuration: [_AudioDeviceRate, _AudioBufferSize, _AudioDeviceIndex, _AudioNumInputChannels, _AudioNumOutputChannels, _AudioBlockSize]
+	configuration: [_AudioDeviceRate, _AudioBufferSize, _AudioDeviceIndex, _AudioNumInputChannels, _AudioNumOutputChannels, _AudioBlockSize, _FlushDenormals]
 	native: [RtAudio]
 	runtimeSources: ["runtime/driver_rtaudio.cpp"]
 }

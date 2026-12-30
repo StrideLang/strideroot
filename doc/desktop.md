@@ -93,8 +93,8 @@ domainSettings AudioSettings {
 
 - Each property names a `resourceConfiguration` of a resource the domain
   holds, without its underscore and starting in lower case:
-  `_AudioBufferSize` is `audioBufferSize`. The value is a number or `on`/`off`
-  written in place.
+  `_AudioBufferSize` is `audioBufferSize`. The value is written in place: a
+  number, or `on`/`off` for a setting whose type is `Switch`.
 - The compiler checks each name and value: a name the domain does not have,
   a value outside the setting's `minimum`/`maximum` or `possibleValues`, a
   setting given twice, and a domain nothing runs in are errors. The message
@@ -112,6 +112,35 @@ domainSettings AudioSettings {
   it, so `PlatformAudioDomain` and `PlatformAudioBlockDomain` reach the same
   driver.
 
+### Subnormal numbers
+
+Every domain with a thread of its own (the loop, timer and audio domains)
+has `flushDenormals` (`_FlushDenormals`, off by default). On, the thread that
+runs the domain treats subnormal floating-point numbers as zero: MXCSR FTZ
+and DAZ on x86, FZ in FPCR or FPSCR on ARM.
+
+```stride
+domainSettings AudioSettings {
+    domain: PlatformAudioDomain
+    flushDenormals: on
+}
+```
+
+A recursive filter (a biquad, an envelope follower) whose input falls silent
+decays towards zero, and can keep computing with subnormal numbers, which
+are many times slower than normal ones, for as long as it stays silent.
+With `flushDenormals` it stays fast; the price is that results very close to
+zero become exactly zero.
+
+- The timer driver sets the mode on its thread when the domain starts.
+- The audio driver sets it at the start of each callback and gives the
+  thread back its mode at the end: RtAudio owns that thread.
+- The loop driver sets it on the main thread while it runs the domain, and
+  gives the main thread back its mode when it returns.
+- A host that calls `<Domain>_process` itself sets the mode on its own
+  thread: `stride_host_flush_denormals(1)` and
+  `stride_host_restore_float_mode` in `runtime/stride_host.h`.
+
 ## Stopping and reconfiguring domains
 
 Any domain with a driver can be stopped, reconfigured and started again while
@@ -128,8 +157,9 @@ DomainStatus(domain: "DesktopAudioBlockDomain" setting: "running") >> AudioRunni
 - What can change is data: a `resourceConfiguration` with `runtime: on`, of a
   resource the domain holds. Audio is controlled through the block domain,
   which the driver runs; it has `_AudioDeviceRate`,
-  `_AudioBufferSize`, `_AudioDeviceIndex`, `_AudioNumInputChannels` and
-  `_AudioNumOutputChannels`; a timer domain has `_TimerRate`.
+  `_AudioBufferSize`, `_AudioDeviceIndex`, `_AudioNumInputChannels`,
+  `_AudioNumOutputChannels` and `_FlushDenormals`; a timer domain has
+  `_TimerRate` and `_FlushDenormals`; the loop domain has `_FlushDenormals`.
 - The compiler checks the domain and setting names against the program.
 - `DomainStop` and `DomainStart` act after the current tick, so a domain can
   stop itself. Stopping runs the domain's `onStop` streams; starting runs

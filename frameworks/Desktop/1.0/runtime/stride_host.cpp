@@ -22,6 +22,20 @@
 #include <thread>
 #include <vector>
 
+// The floating-point control register, for _FlushDenormals
+#if defined(_M_X64) || defined(__x86_64__) || defined(_M_IX86) || \
+    (defined(__i386__) && defined(__SSE__))
+#include <xmmintrin.h>
+#define STRIDE_FP_X86 1
+#elif defined(_M_ARM64) || defined(__aarch64__)
+#if defined(_MSC_VER) && !defined(__clang__)
+#include <intrin.h>
+#endif
+#define STRIDE_FP_AARCH64 1
+#elif defined(__arm__) && defined(__ARM_FP)
+#define STRIDE_FP_ARM32 1
+#endif
+
 #if defined(_MSC_VER)
 #include <malloc.h>
 #endif
@@ -357,6 +371,80 @@ void stride_host_stop(void) {
 void stride_host_request_quit(void) { g_quit.store(true); }
 
 int stride_host_quit_requested(void) { return g_quit.load() ? 1 : 0; }
+
+namespace {
+
+// x86: MXCSR FTZ (results) and DAZ (inputs). ARM: FZ in FPCR (AArch64) or
+// FPSCR (32-bit), which covers both.
+#if STRIDE_FP_X86
+constexpr uint64_t kFlushBits = 0x8040;
+uint64_t readFloatControl() { return _mm_getcsr(); }
+void writeFloatControl(uint64_t bits) {
+  _mm_setcsr(static_cast<unsigned int>(bits));
+}
+#elif STRIDE_FP_AARCH64
+constexpr uint64_t kFlushBits = uint64_t(1) << 24;
+#if defined(_MSC_VER) && !defined(__clang__)
+constexpr int kFpcr = ARM64_SYSREG(3, 3, 4, 4, 0);
+uint64_t readFloatControl() { return _ReadStatusReg(kFpcr); }
+void writeFloatControl(uint64_t bits) {
+  _WriteStatusReg(kFpcr, static_cast<__int64>(bits));
+}
+#else
+uint64_t readFloatControl() {
+  uint64_t bits;
+  __asm__ volatile("mrs %0, fpcr" : "=r"(bits));
+  return bits;
+}
+void writeFloatControl(uint64_t bits) {
+  __asm__ volatile("msr fpcr, %0" : : "r"(bits));
+}
+#endif
+#elif STRIDE_FP_ARM32
+constexpr uint64_t kFlushBits = uint64_t(1) << 24;
+uint64_t readFloatControl() {
+  uint32_t bits;
+  __asm__ volatile("vmrs %0, fpscr" : "=r"(bits));
+  return bits;
+}
+void writeFloatControl(uint64_t bits) {
+  uint32_t value = static_cast<uint32_t>(bits);
+  __asm__ volatile("vmsr fpscr, %0" : : "r"(value));
+}
+#endif
+
+} // namespace
+
+int stride_host_can_flush_denormals(void) {
+#if STRIDE_FP_X86 || STRIDE_FP_AARCH64 || STRIDE_FP_ARM32
+  return 1;
+#else
+  return 0;
+#endif
+}
+
+StrideFloatMode stride_host_flush_denormals(int on) {
+  StrideFloatMode previous = {0, 0};
+#if STRIDE_FP_X86 || STRIDE_FP_AARCH64 || STRIDE_FP_ARM32
+  previous.bits = readFloatControl();
+  previous.valid = 1;
+  writeFloatControl(on ? (previous.bits | kFlushBits)
+                       : (previous.bits & ~kFlushBits));
+#else
+  (void)on;
+#endif
+  return previous;
+}
+
+void stride_host_restore_float_mode(StrideFloatMode mode) {
+#if STRIDE_FP_X86 || STRIDE_FP_AARCH64 || STRIDE_FP_ARM32
+  if (mode.valid) {
+    writeFloatControl(mode.bits);
+  }
+#else
+  (void)mode;
+#endif
+}
 
 void stride_host_install_signal_handlers(void) {
   std::signal(SIGINT, signalHandler);

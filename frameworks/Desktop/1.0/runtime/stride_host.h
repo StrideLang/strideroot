@@ -78,6 +78,21 @@ void stride_host_stop(void);
 /* Makes stride_host_run_main() return. Safe from any thread or a signal. */
 void stride_host_request_quit(void);
 int stride_host_quit_requested(void);
+
+/* The floating-point mode of the calling thread (the _FlushDenormals
+   setting). Drivers call these on the thread that runs a domain.
+
+   stride_host_flush_denormals(on) makes the thread treat subnormal numbers
+   as zero (on) or as IEEE numbers (off), and returns the mode it replaced,
+   for stride_host_restore_float_mode. On a processor without such a mode it
+   changes nothing; stride_host_can_flush_denormals() is 0 there. */
+typedef struct StrideFloatMode {
+  uint64_t bits; /* the control register as it was */
+  int valid;     /* 0 when nothing was changed */
+} StrideFloatMode;
+int stride_host_can_flush_denormals(void);
+StrideFloatMode stride_host_flush_denormals(int on);
+void stride_host_restore_float_mode(StrideFloatMode mode);
 /* Ctrl+C (and SIGTERM) call stride_host_request_quit() */
 void stride_host_install_signal_handlers(void);
 
