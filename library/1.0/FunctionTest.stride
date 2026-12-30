@@ -33,6 +33,13 @@ type _FunctionTest {
 			default: 0.0
 			required: off
 		}
+		typeProperty FlushDenormals {
+			name: "flushDenormals"
+			allowedTypes: constrainedEntity { allowed: [_SwitchLiteral, _NoneLiteral] }
+			default: none
+			required: off
+			meta: "on: the test runs with subnormal floating-point numbers as zero, off: with them kept, whatever the target's domain says. Left out: the test runs as the thread that runs its domain would (the _FlushDenormals of the timer, audio or main thread it runs on; off for a domain only a host steps)."
+		}
 	]
 	inherits: [_Base]
 }
