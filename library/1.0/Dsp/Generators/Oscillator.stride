@@ -130,8 +130,9 @@ module Impulse {
     streams: [
         Frequency / OutputPort.rate >> PhaseInc;
         Phase.previous + PhaseInc >> Phase;
-        [Phase, 1.0] >> GreaterOrEqual() >> Select(whenOn: 1 whenOff: 0) >> Output;
-        [Phase, 1.0] >> GreaterOrEqual() >> PhaseOverflow >> WrapPhase();
+        [Phase, 1.0] >> GreaterOrEqual() >> PhaseOverflow;
+        PhaseOverflow >> Select(whenOn: 1 whenOff: 0) >> Output;
+        PhaseOverflow >> WrapPhase();
     ]
     meta: "Impulse train generator outputting 1.0 for one tick at each period and 0.0 otherwise, converted against the rate of the output."
 }

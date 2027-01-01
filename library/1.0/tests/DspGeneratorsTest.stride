@@ -90,3 +90,30 @@ functionTest BandLimitedSawTest {
         [ SawOut, [ 1.125, -0.625, -0.375, -0.125, 0.125, 0.375, 0.625, 0.875, -0.875, -0.625 ] ] >> Testing::ExpectNear(epsilon: 0.0001);
     ]
 }
+
+_domainDefinition ImpulseDom {
+    framework: _DesktopFramework
+    rate: 8
+    substitutions: []
+    domainIncludes: []
+    inputs: [
+        signal ImpulseTick { domain: ImpulseDom type: Real }
+    ]
+    outputs: [
+        signal ImpulseOut { domain: ImpulseDom type: Real }
+    ]
+    domainFunctionCode: ''
+}
+Generators::Impulse(frequency: 2.0) >> ImpulseOut;
+
+# The phase starts at 1 and advances 1/4 per tick: the first tick fires and
+# leaves 1/4, so the next is 3 ticks later, and then one every 4 ticks
+functionTest ImpulseTest {
+    target: ImpulseDom
+    prepare: [
+        [ 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 ] >> ImpulseTick;
+    ]
+    validate: [
+        [ ImpulseOut, [ 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0 ] ] >> Testing::ExpectNear(epsilon: 0.0001);
+    ]
+}
