@@ -1,0 +1,11 @@
+# Sine Oscillator
+
+use Desktop version 1.0
+
+import Dsp::Generators as Generators
+
+signal Sample { default: 0.0 domain: PlatformAudioDomain }
+
+Generators::Oscillator ( frequency: 440.0 amplitude: 0.1 ) >> Sample;
+Sample >> AudioOut[0];
+Sample >> AudioOut[1];

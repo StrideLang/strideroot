@@ -1,0 +1,20 @@
+# Frequency and Amplitude Modulation with Panning
+
+use Desktop version 1.0
+
+import Dsp::Generators as Generators
+import Dsp::Routing as Routing
+
+signal Stereo[2] { default: 0.0 domain: PlatformAudioDomain }
+signal Modulator[3] { domain: PlatformAudioDomain }
+
+Generators::Oscillator ( frequency: 3.0 amplitude: 40.0 ) >> Modulator[0];
+Generators::Oscillator ( frequency: 1.0 amplitude: 0.1 ) >> Modulator[1];
+Generators::Oscillator ( frequency: 1.0 amplitude: 1.0 ) >> Modulator[2];
+
+Generators::Oscillator ( frequency: 440.0 + Modulator[0] amplitude: Modulator[1] )
+>> Routing::Pan ( position: Modulator[2] )
+>> Stereo;
+
+Stereo[0] >> AudioOut[0];
+Stereo[1] >> AudioOut[1];

@@ -1,0 +1,27 @@
+# Beating
+
+use Desktop version 1.0
+
+import Dsp::Generators as Generators
+import Dsp::Routing as Routing
+
+signal Oscillators[6] { default: 0.0 domain: PlatformAudioDomain }
+signal Sample { default: 0.0 domain: PlatformAudioDomain }
+
+Generators::Oscillator (frequency: 440.0 amplitude: 0.1) >> Oscillators[0];
+Generators::Oscillator (frequency: 443.0 amplitude: 0.1) >> Oscillators[1];
+Generators::Oscillator (frequency: 437.0 amplitude: 0.1) >> Oscillators[2];
+Generators::Oscillator (frequency: 880.0 amplitude: 0.1) >> Oscillators[3];
+Generators::Oscillator (frequency: 885.0 amplitude: 0.1) >> Oscillators[4];
+Generators::Oscillator (frequency: 887.0 amplitude: 0.1) >> Oscillators[5];
+
+Oscillators[0]
++ Oscillators[1]
++ Oscillators[2]
++ Oscillators[3]
++ Oscillators[4]
++ Oscillators[5]
+>> Routing::Level ( gain: 0.5 )
+>> Sample;
+Sample >> AudioOut[0];
+Sample >> AudioOut[1];

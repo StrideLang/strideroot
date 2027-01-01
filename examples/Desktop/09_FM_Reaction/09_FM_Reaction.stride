@@ -1,0 +1,69 @@
+# Frequency Modulation with Reaction
+
+use Desktop version 1.0
+
+import Dsp::Generators as Generators
+import Dsp::Routing as Routing
+
+signal Sample { default: 0.0 domain: PlatformAudioDomain }
+
+signal CarrierFreq  { default: 220 domain: PlatformAudioDomain }
+constant CMRatio    { value: 5.0 }
+constant Index      { value: 5.0 }
+
+constant Factor     { value: 0.9999 }
+
+signal Env          { default: 1.0 domain: PlatformAudioDomain }
+signal Trig         { default: 1.0 domain: PlatformAudioDomain }
+
+signal Modulator            { default: 0.0 domain: PlatformAudioDomain }
+signal ModFreq              { default: 0.0 domain: PlatformAudioDomain }
+signal CarrierFreqModulator { default: 0.0 domain: PlatformAudioDomain }
+signal X                    { default: 0.0 domain: PlatformAudioDomain }
+signal Vibrato              { default: 0.0 domain: PlatformAudioDomain }
+
+reaction TriggerEnv {
+    streams: [
+        0.3 >> Env;
+    ]
+    domain: PlatformAudioDomain
+}
+
+Generators::Impulse (frequency: 3) >> Trig;
+
+[ Trig, 1 ] >> Equal () >> TriggerEnv();
+
+Env * Factor >> Env;
+
+Generators::Oscillator (frequency: 1 amplitude: 0.2) >> X;
+
+Generators::Oscillator (
+    frequency:    0.5 + X
+    amplitude:    CarrierFreq * 0.01
+)
+>> Vibrato;
+
+Vibrato + 220.0 >> CarrierFreq;
+
+Generators::Oscillator (
+    frequency:    ModFreq
+)
+>> Modulator;
+
+CarrierFreq * CMRatio
+>> ModFreq;
+
+Generators::Oscillator (
+    frequency:      0.2
+    amplitude:      CarrierFreq * 0.1
+)
+>> CarrierFreqModulator;
+
+Generators::Oscillator (
+    frequency: CarrierFreqModulator + CarrierFreq + Modulator * (CarrierFreq * Index)
+    amplitude: Env
+)
+>> Routing::Level (gain: 0.3)
+>> Sample;
+Sample >> AudioOut[0];
+Sample >> AudioOut[1];
