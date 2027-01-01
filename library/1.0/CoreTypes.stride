@@ -60,7 +60,7 @@ type _Signal {
 		}
 	]
 	inherits: [_Streamable, _Rated, _Typed, _DomainMember, _Resetable, _Stateful]
-	meta: "Numeric streamable entity holding a value of the declared type."
+	meta: "Numeric streamable entity holding a value of the declared type. Only non-compound types, i.e. single data values are valid types for signals."
 }
 
 type _Buffer {
