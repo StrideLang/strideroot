@@ -6,9 +6,11 @@
  *
  * Expects stride_board.h (via -include) to define:
  *   STRIDE_I2C_COUNT
- *   STRIDE_I2C_BUSES_INIT
+ *   STRIDE_I2C_BUSES(BUS, UNUSED_BUS): BUS("<port>", base, clock Hz, SCL Hz,
+ *     timeout ms, internal pull-up, then PORT, DDR, PIN and mask of SDA and of
+ *     SCL) for each bus the program uses, UNUSED_BUS() for the others
  *
- * Register layout relative to base (TWBR = 0xB8 on ATmega328P / ATmega2560):
+ * Register layout relative to base:
  *   base + 0 : TWBR  (Bit Rate Register)
  *   base + 1 : TWSR  (Status Register; bits 7:3 = status, bits 1:0 = prescaler)
  *   base + 2 : TWAR  (Address Register)
@@ -36,7 +38,7 @@ extern uint32_t __stride_avr_millis(void);
 
 typedef struct {
   uint8_t active;
-  uint16_t base;        /* TWBR data-space address (e.g. 0xB8) */
+  uint16_t base;        /* TWBR data-space address */
   uint8_t twbr;         /* compile-time TWBR value */
   uint8_t twsr_presc;   /* compile-time TWSR prescaler bits (0..3) */
   uint16_t timeout_ms;
@@ -53,9 +55,36 @@ typedef struct {
 
 #ifdef STRIDE_I2C_COUNT
 
+/* SCL = clock / (16 + 2 * TWBR * prescaler), TWBR 0 to 255 and the prescaler
+ * 1, 4, 16 or 64: the smallest prescaler that reaches the speed, rounding
+ * TWBR up so SCL is never faster than asked. All of it is constant. */
+#define TWI_TWBR_FOR(clock, scl, prescaler) \
+  (((int32_t)((clock) / (scl)) - 16L + 2L * (prescaler) - 1L) / \
+   (2L * (prescaler)))
+#define TWI_FITS(clock, scl, prescaler) \
+  (TWI_TWBR_FOR(clock, scl, prescaler) <= 255L)
+#define TWI_TWPS(clock, scl) \
+  (TWI_FITS(clock, scl, 1L) ? 0 : TWI_FITS(clock, scl, 4L) ? 1 \
+   : TWI_FITS(clock, scl, 16L) ? 2 : 3)
+#define TWI_TWBR_VALUE(clock, scl) \
+  TWI_TWBR_FOR(clock, scl, 1L << (2 * TWI_TWPS(clock, scl)))
+
+#define NO_BUS()
+#define CHECK_BUS(port, base, clock, scl, ...) \
+  _Static_assert((scl) > 0L && (clock) / (scl) >= 16L, \
+                 port ": avr.twi.v1 can't run SCL this fast: its clock must " \
+                      "be at least 16 times the speed"); \
+  _Static_assert(TWI_FITS(clock, scl, 64L), \
+                 port ": avr.twi.v1 can't run SCL this slowly from its clock");
+STRIDE_I2C_BUSES(CHECK_BUS, NO_BUS)
+
+#define BUS(port, base, clock, scl, ...) \
+  {1u, base, (uint8_t)TWI_TWBR_VALUE(clock, scl), \
+   (uint8_t)TWI_TWPS(clock, scl), __VA_ARGS__},
+#define UNUSED_BUS() {0},
+
 static const stride_avr_i2c_bus_t s_buses[STRIDE_I2C_COUNT] = {
-    STRIDE_I2C_BUSES_INIT
-};
+    STRIDE_I2C_BUSES(BUS, UNUSED_BUS)};
 
 #define REG8(addr) (*(volatile uint8_t *)(uintptr_t)(addr))
 

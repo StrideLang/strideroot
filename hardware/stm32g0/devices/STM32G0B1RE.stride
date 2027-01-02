@@ -8,6 +8,7 @@ import STM32G0xx
 
 device STM32G0B1RE {
     overlays: STM32G0xx
+    debugId: { value: 0x467 }
     memory: {
         flash: 524288
         ram: 147456

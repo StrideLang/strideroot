@@ -19,6 +19,8 @@ import Flasher
 
 device STM32G0xx {
     overlays: CortexM0Plus
+    # DBG_IDCODE.DEV_ID, which a debug probe reads to tell the chip
+    debugId: { register: 0x40015800 mask: 0xFFF }
     cpu: "cortex-m0plus"
     fpu: ""
 

@@ -100,6 +100,17 @@ can buy).
   module's PSRAM pins, is a device over the chip: give its entries the
   chip's names so they merge (`pinFeatures GPIO16 { port: GPIO bit: 16
   reservedBy: "Psram" }`).
+- **Drivers**: a peripheral's `ip` names its driver. An I2C peripheral with
+  `ip: "a.b.c"` is driven by `drivers/i2c/a.b.c.c`, and the build finds it by
+  that name: a new one needs a file there, and nothing in the compiler. The
+  driver makes the peripheral's timing from the clock and speed that
+  `stride_board.h` gives it, and refuses the ones it can't reach with
+  `_Static_assert`. See `drivers/i2c/stm32_i2c_common.h` for what an STM32
+  driver defines and `drivers/i2c/avr.twi.v1.c` for an AVR one.
+- **Identity**: `debugId: { register: mask: value: }` says how a debug probe
+  recognizes the chip, which is how `stride devices` and the check before
+  flashing tell boards behind the same kind of probe apart. The family gives
+  `register` and `mask`, and each chip its `value`.
 - **Clocks**: describe them as a `clockTree` of nodes with `clockSettings`,
   name the core's node in `coreClock`, and give the order they start in as
   a `clockSequence` (`library/1.0/ClockTree.stride`, `doc/clocking.md`).

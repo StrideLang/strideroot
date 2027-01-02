@@ -46,7 +46,8 @@ What each system in `systems/` can build today, and where its examples are:
 |---|---|---|---|
 | AVR | AVR | LLVM; `stride build` makes firmware | here |
 | Desktop | Desktop | LLVM; `stride build` writes a CMake project for an application or a library, `stride run` builds and runs it; also embedded in the JIT (libgame, the tests). See `doc/desktop.md` | here |
-| Pico | Pico | C++ templates (older generator) | `systems/Pico/examples`, not built by this toolchain yet |
+| Pico | Pico | LLVM; `stride build` makes firmware with the Pico SDK | here ([PortableBlink](PortableBlink), [SequencerDemo](SequencerDemo)); those in `systems/Pico/examples` are for the older generator and not converted yet |
+| STM32F4, STM32F7, STM32G0 | STM32 | LLVM; `stride build` makes firmware | here |
 | Wiring | Wiring | C++ templates (older generator) | `systems/Wiring/examples`, `frameworks/Wiring/examples`, not built yet |
 | SaturnM7Cpp | STM32F7 | C++ templates (older generator) | `systems/SaturnM7Cpp/examples`, not built yet |
 

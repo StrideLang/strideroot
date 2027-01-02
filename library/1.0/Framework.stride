@@ -304,6 +304,13 @@ type _DeviceType {
 			required: off
 			meta: "The supply rails in mV, by name: { vdd: 3300 }. The device gives its nominal supply; a board gives what it feeds the chip. Clock ratings and wait-state tables pick their row by it."
 		},
+		typeProperty DebugId {
+			name: "debugId"
+			allowedTypes: _Any
+			default: none
+			required: off
+			meta: "How a debug probe recognizes the chip: { register: the address of its identity register, mask: the bits that identify it, value: what they hold }. Merged key by key with the layers below, so a family gives the register and a device its value. Devices with the same value can't be told apart."
+		},
 		typeProperty SupplyLimits {
 			name: "supplyLimits"
 			allowedTypes: _Any

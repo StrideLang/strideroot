@@ -114,10 +114,13 @@ stride flash PortableI2c.stride -D Board::Uno --port=COM3 # Flash Arduino Uno vi
   two different runtime domains (e.g., `PlatformLoopDomain` and
   `PlatformTimerDomain`) is rejected at compile time to prevent concurrent bus
   corruption.
-- **Computes I2C timing from the chip's `ClockTree` at compile time.** On
-  STM32F4 (`stm32.i2c.v1`, 42 MHz `Pclk1`) it emits `CCR=0x8023` and `TRISE=13`
-  (exact 400 kHz); on STM32F7 (`stm32.i2c.v2`, 54 MHz `Pclk1`) it emits
-  `TIMINGR=0x00A32A4B`. No runtime clock math runs on the MCU.
+- **Gives the driver the clock from the chip's `ClockTree`.** The build writes
+  each bus's clock and speed to `stride_board.h`, and the driver
+  (`drivers/i2c/<ip>.c`) makes its peripheral's timing from them: on STM32F4
+  (`stm32.i2c.v1`, 42 MHz `Pclk1`) `CCR=0x8023` and `TRISE=13` (exact 400 kHz),
+  on STM32F7 (`stm32.i2c.v2`, 54 MHz `Pclk1`) `TIMINGR=0x00A32A4B`. A speed the
+  peripheral can't reach from its clock stops the build. The STM32 drivers work
+  the values out once, when the program starts; the AVR's are constants.
 - **Recovers stuck buses.** If a target holds SDA low after a reset or a
   timeout, the runtime switches SCL/SDA to open-drain GPIO, clocks SCL up to 9
   times, issues a STOP condition, and resets the I2C controller before restoring

@@ -9,6 +9,7 @@ import STM32F7xx
 device STM32F767ZI {
     overlays: STM32F7xx
     fpu: "fpv5-d16"
+    debugId: { value: 0x451 }
     memory: {
         flash: 2097152
         ram: 524288

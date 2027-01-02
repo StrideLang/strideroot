@@ -5,11 +5,53 @@
 
 #include "stm32_i2c_common.h"
 
+/* The timing of SCL, in picoseconds (RM0385 30.4.9, I2C specification table
+ * 10). One clock of c Hz, and the period of s Hz: */
+#define I2C_V2_PS(hz) (1000000000UL / ((hz) / 1000UL))
+/* The shortest low and high times, the data setup time and an estimate of the
+ * rise and fall times of each mode: to 100 kHz, to 400 kHz, and above. */
+#define I2C_V2_MODE(speed, standard, fast, fast_plus) \
+  ((speed) > 400000UL ? (fast_plus) : (speed) > 100000UL ? (fast) : (standard))
+#define I2C_V2_LOW_MIN(speed) I2C_V2_MODE(speed, 4700000UL, 1300000UL, 500000UL)
+#define I2C_V2_HIGH_MIN(speed) I2C_V2_MODE(speed, 4000000UL, 600000UL, 260000UL)
+#define I2C_V2_SETUP(speed) I2C_V2_MODE(speed, 250000UL, 100000UL, 50000UL)
+#define I2C_V2_EDGES(speed) I2C_V2_MODE(speed, 150000UL, 100000UL, 60000UL)
+/* What the analog filter (about 50 ns) and the 2 to 3 clocks of
+ * synchronization add to each half of a period. */
+#define I2C_V2_OVERHEAD(clock, speed) \
+  (100000UL + 5UL * I2C_V2_PS(clock) + I2C_V2_EDGES(speed))
+#define I2C_V2_CLOCKS(time, clock) \
+  (((time) + I2C_V2_PS(clock) - 1UL) / I2C_V2_PS(clock))
+/* The shortest period it can make that respects the low and high times. */
+#define I2C_V2_SHORTEST(clock, speed) \
+  (I2C_V2_OVERHEAD(clock, speed) + \
+   I2C_V2_PS(clock) * (I2C_V2_CLOCKS(I2C_V2_LOW_MIN(speed), clock) + \
+                       I2C_V2_CLOCKS(I2C_V2_HIGH_MIN(speed), clock)))
+
+/* A speed counts as reached within 15%. The last check, like the one before
+ * it, leaves the cases next to the limit to i2c_v2_timing. */
+#define I2C_V2_CHECK(port, clock, speed) \
+  _Static_assert((speed) >= 1000UL && (speed) <= 1000000UL, \
+                 port ": stm32.i2c.v2 runs at 1 kHz to 1 MHz"); \
+  _Static_assert(I2C_V2_SHORTEST(clock, speed) <= \
+                     I2C_V2_PS(speed) + \
+                         I2C_V2_SHORTEST(clock, speed) / 100UL * 15UL, \
+                 port ": stm32.i2c.v2 can't run this fast from its clock"); \
+  _Static_assert((clock) / (speed) <= 7600UL, \
+                 port ": stm32.i2c.v2 can't run this slowly from its clock");
+#ifdef STRIDE_I2C_CHECK_stm32_i2c_v2
+STRIDE_I2C_CHECK_stm32_i2c_v2(I2C_V2_CHECK)
+#endif
+
+#define I2C_V2_CR1(b) STRIDE_REG((b) + 0x00UL)
 #define I2C_V2_CR2(b) STRIDE_REG((b) + 0x04UL)
+#define I2C_V2_TIMINGR(b) STRIDE_REG((b) + 0x10UL)
 #define I2C_V2_ISR(b) STRIDE_REG((b) + 0x18UL)
 #define I2C_V2_ICR(b) STRIDE_REG((b) + 0x1CUL)
 #define I2C_V2_RXDR(b) STRIDE_REG((b) + 0x24UL)
 #define I2C_V2_TXDR(b) STRIDE_REG((b) + 0x28UL)
+
+#define I2C_V2_CR1_PE (1UL << 0)
 
 #define I2C_V2_CR2_RD_WRN (1UL << 10)
 #define I2C_V2_CR2_START (1UL << 13)
@@ -45,10 +87,76 @@ static stride_status_t i2c_v2_wait_isr(const stride_i2c_bus_t *b, uint32_t flag,
   return STRIDE_STATUS_OK;
 }
 
-stride_status_t __stride_stm32_i2c_v2_transfer(const stride_i2c_bus_t *b,
-                                               uint8_t addr, const uint8_t *tx,
-                                               uint32_t tx_len, uint8_t *rx,
-                                               uint32_t rx_len) {
+/* TIMINGR for the SCL period nearest to the one asked for, trying each
+ * prescaler. 0 when none comes within 15%. */
+static uint32_t i2c_v2_timing(uint32_t clock_hz, uint32_t speed_hz) {
+  const uint32_t clock_ps = I2C_V2_PS(clock_hz);
+  const uint32_t period = I2C_V2_PS(speed_hz);
+  const uint32_t overhead = I2C_V2_OVERHEAD(clock_hz, speed_hz);
+  const uint32_t low_percent = I2C_V2_MODE(speed_hz, 53UL, 64UL, 64UL);
+  uint32_t best = 0u;
+  uint32_t best_error = 0u;
+  uint32_t best_period = 1u;
+  for (uint32_t presc = 0u; presc < 16u; ++presc) {
+    const uint32_t tick = (presc + 1u) * clock_ps;
+    if (period <= overhead + 2u * tick) {
+      break; /* a larger prescaler only leaves less */
+    }
+    const uint32_t low_ps = (period - overhead) / 100u * low_percent;
+    const uint32_t high_ps = period - overhead - low_ps;
+    /* The fields hold one less than these counts. */
+    uint32_t low = (low_ps + tick / 2u) / tick;
+    uint32_t high = (high_ps + tick / 2u) / tick;
+    const uint32_t low_min = (I2C_V2_LOW_MIN(speed_hz) + tick - 1u) / tick;
+    const uint32_t high_min = (I2C_V2_HIGH_MIN(speed_hz) + tick - 1u) / tick;
+    if (low < low_min) {
+      low = low_min;
+    }
+    if (high < high_min) {
+      high = high_min;
+    }
+    uint32_t setup =
+        (I2C_V2_SETUP(speed_hz) + 100000u + tick - 1u) / tick - 1u;
+    if (setup < 1u) {
+      setup = 1u;
+    }
+    if (low > 256u || high > 256u || setup > 15u) {
+      continue;
+    }
+    uint32_t hold = (I2C_V2_SETUP(speed_hz) + tick) / (2u * tick);
+    if (hold < 1u) {
+      hold = 1u;
+    } else if (hold > 15u) {
+      hold = 15u;
+    }
+    const uint32_t actual = overhead + (low + high) * tick;
+    const uint32_t error = actual > period ? actual - period : period - actual;
+    if (best == 0u ||
+        (uint64_t)error * best_period < (uint64_t)best_error * actual) {
+      best_error = error;
+      best_period = actual;
+      best = (presc << 28) | (setup << 20) | (hold << 16) |
+             ((high - 1u) << 8) | (low - 1u);
+    }
+  }
+  return (uint64_t)best_error * 100u <= (uint64_t)best_period * 15u ? best : 0u;
+}
+
+static bool i2c_v2_configure(const stride_i2c_bus_t *b) {
+  const uint32_t timing = i2c_v2_timing(b->clock_hz, b->speed_hz);
+  if (timing == 0u) {
+    return false;
+  }
+  I2C_V2_CR1(b->base) &= ~I2C_V2_CR1_PE;
+  __stride_stm32_i2c_delay_us(2);
+  I2C_V2_TIMINGR(b->base) = timing;
+  I2C_V2_CR1(b->base) |= I2C_V2_CR1_PE;
+  return true;
+}
+
+static stride_status_t i2c_v2_transfer(const stride_i2c_bus_t *b, uint8_t addr,
+                                       const uint8_t *tx, uint32_t tx_len,
+                                       uint8_t *rx, uint32_t rx_len) {
   const uint32_t base = b->base;
   const uint32_t start_ms = __stride_stm32_millis();
 
@@ -117,3 +225,6 @@ stride_status_t __stride_stm32_i2c_v2_transfer(const stride_i2c_bus_t *b,
   I2C_V2_ICR(base) = I2C_V2_ISR_STOPF;
   return STRIDE_STATUS_OK;
 }
+
+const stride_i2c_driver_t stride_i2c_driver_stm32_i2c_v2 = {i2c_v2_configure,
+                                                            i2c_v2_transfer};

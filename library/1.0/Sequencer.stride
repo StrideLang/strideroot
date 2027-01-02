@@ -34,12 +34,12 @@ constant Tick {
 
 constant Timer {
 	value: 1
-	meta: "Event-driven one-shot timer backend (planned Phase 2)."
+	meta: "Evaluates events in the platform's timer domain (see timerDomain)."
 }
 
 constant Trigger {
 	value: 2
-	meta: "External trigger-stepped backend (planned)."
+	meta: "Plays one event each time step: fires."
 }
 
 constant Dma {

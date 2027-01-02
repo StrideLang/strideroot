@@ -17,6 +17,8 @@ import Flasher
 
 device STM32F7xx {
     overlays: CortexM7
+    # DBGMCU_IDCODE.DEV_ID, which a debug probe reads to tell the chip
+    debugId: { register: 0xE0042000 mask: 0xFFF }
     cpu: "cortex-m7"
     # Single precision on F74x/F75x; F76x/F77x chips set fpv5-d16.
     fpu: "fpv5-sp-d16"

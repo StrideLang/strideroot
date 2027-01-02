@@ -5,10 +5,39 @@
 
 #include "stm32_i2c_common.h"
 
+/* SCL = clock / (2 * CCR) up to 100 kHz and, with DUTY 0, clock / (3 * CCR)
+ * above (RM0090 27.6.8). CCR is 12 bits, at least 4 below 100 kHz. */
+#define I2C_V1_STANDARD(speed) ((speed) <= 100000UL)
+#define I2C_V1_DIVIDER(speed) (I2C_V1_STANDARD(speed) ? 2UL : 3UL)
+#define I2C_V1_CCR_VALUE(clock, speed) \
+  (((clock) + I2C_V1_DIVIDER(speed) * (speed) / 2UL) / \
+   (I2C_V1_DIVIDER(speed) * (speed)))
+
+#define I2C_V1_CHECK(port, clock, speed) \
+  _Static_assert((clock) >= 2000000UL && (clock) < 51000000UL, \
+                 port ": stm32.i2c.v1 needs a clock of 2 to 50 MHz"); \
+  _Static_assert((speed) > 0UL && (speed) <= 400000UL, \
+                 port ": stm32.i2c.v1 runs at up to 400 kHz"); \
+  _Static_assert(I2C_V1_STANDARD(speed) || (clock) >= 4000000UL, \
+                 port ": stm32.i2c.v1 needs a clock of at least 4 MHz to " \
+                      "run above 100 kHz"); \
+  _Static_assert(I2C_V1_CCR_VALUE(clock, speed) <= 0xFFFUL, \
+                 port ": stm32.i2c.v1 can't run this slowly from its clock");
+#ifdef STRIDE_I2C_CHECK_stm32_i2c_v1
+STRIDE_I2C_CHECK_stm32_i2c_v1(I2C_V1_CHECK)
+#endif
+
 #define I2C_V1_CR1(b) STRIDE_REG((b) + 0x00UL)
+#define I2C_V1_CR2(b) STRIDE_REG((b) + 0x04UL)
 #define I2C_V1_DR(b) STRIDE_REG((b) + 0x10UL)
 #define I2C_V1_SR1(b) STRIDE_REG((b) + 0x14UL)
 #define I2C_V1_SR2(b) STRIDE_REG((b) + 0x18UL)
+#define I2C_V1_CCR(b) STRIDE_REG((b) + 0x1CUL)
+#define I2C_V1_TRISE(b) STRIDE_REG((b) + 0x20UL)
+
+#define I2C_V1_CR1_PE (1UL << 0)
+#define I2C_V1_CR1_SWRST (1UL << 15)
+#define I2C_V1_CCR_FAST (1UL << 15)
 
 #define I2C_V1_CR1_START (1UL << 8)
 #define I2C_V1_CR1_STOP (1UL << 9)
@@ -44,10 +73,34 @@ static stride_status_t i2c_v1_wait_sr1(const stride_i2c_bus_t *b, uint32_t flag,
   return STRIDE_STATUS_OK;
 }
 
-stride_status_t __stride_stm32_i2c_v1_transfer(const stride_i2c_bus_t *b,
-                                               uint8_t addr, const uint8_t *tx,
-                                               uint32_t tx_len, uint8_t *rx,
-                                               uint32_t rx_len) {
+static bool i2c_v1_configure(const stride_i2c_bus_t *b) {
+  const uint32_t base = b->base;
+  const uint32_t mhz = b->clock_hz / 1000000UL;
+  const bool standard = I2C_V1_STANDARD(b->speed_hz);
+  uint32_t ccr = I2C_V1_CCR_VALUE(b->clock_hz, b->speed_hz);
+  const uint32_t least = standard ? 4UL : 1UL;
+  if (ccr < least) {
+    ccr = least;
+  }
+  /* The longest rise time the mode allows, in clocks, plus 1: 1000 ns up to
+   * 100 kHz, 300 ns above. */
+  uint32_t trise = (standard ? mhz : mhz * 300UL / 1000UL) + 1UL;
+  if (trise > 63UL) {
+    trise = 63UL;
+  }
+  I2C_V1_CR1(base) = I2C_V1_CR1_SWRST;
+  __stride_stm32_i2c_delay_us(2);
+  I2C_V1_CR1(base) = 0UL;
+  I2C_V1_CR2(base) = mhz & 0x3FUL;
+  I2C_V1_CCR(base) = ccr | (standard ? 0UL : I2C_V1_CCR_FAST);
+  I2C_V1_TRISE(base) = trise;
+  I2C_V1_CR1(base) = I2C_V1_CR1_PE;
+  return true;
+}
+
+static stride_status_t i2c_v1_transfer(const stride_i2c_bus_t *b, uint8_t addr,
+                                       const uint8_t *tx, uint32_t tx_len,
+                                       uint8_t *rx, uint32_t rx_len) {
   const uint32_t base = b->base;
   const uint32_t start_ms = __stride_stm32_millis();
 
@@ -154,3 +207,6 @@ stride_status_t __stride_stm32_i2c_v1_transfer(const stride_i2c_bus_t *b,
   }
   return STRIDE_STATUS_OK;
 }
+
+const stride_i2c_driver_t stride_i2c_driver_stm32_i2c_v1 = {i2c_v1_configure,
+                                                            i2c_v1_transfer};

@@ -8,6 +8,7 @@ import STM32F4xx
 
 device STM32F407VG {
     overlays: STM32F4xx
+    debugId: { value: 0x413 }
     memory: {
         flash: 1048576
         ram: 131072

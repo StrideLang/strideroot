@@ -44,7 +44,14 @@ type _SequencerType {
 			allowedTypes: constrainedEntity { allowed: [_IntLiteral, _Constant] }
 			default: 0
 			required: off
-			meta: "Sequencer::Tick (0) or Sequencer::Timer (1)."
+			meta: "Sequencer::Tick (0), Sequencer::Timer (1) or Sequencer::Trigger (2)."
+		},
+		typeProperty TimerDomain {
+			name: "timerDomain"
+			allowedTypes: constrainedEntity { allowed: [_Any, _NoneLiteral] }
+			default: PlatformTimerDomain
+			required: off
+			meta: "The domain a Sequencer::Timer sequencer runs in when it has no domain:, or when its domain: has no rate. The platform's timer domain by default."
 		},
 		typeProperty OnEvent {
 			name: "onEvent"

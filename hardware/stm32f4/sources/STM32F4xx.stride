@@ -17,6 +17,8 @@ import Flasher
 
 device STM32F4xx {
     overlays: CortexM4
+    # DBGMCU_IDCODE.DEV_ID, which a debug probe reads to tell the chip
+    debugId: { register: 0xE0042000 mask: 0xFFF }
     cpu: "cortex-m4"
     fpu: "fpv4-sp-d16"
 
